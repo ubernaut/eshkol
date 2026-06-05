@@ -165,8 +165,9 @@ build/eshkol-run hello.esk
 
 **Building for the web?**
 1. [Web Platform](WEB_PLATFORM.md) — WASM compilation, DOM API
-2. [Package Manager](PACKAGE_MANAGER.md) — Project setup, dependency management
-3. [Developer Tools](DEVELOPER_TOOLS.md) — LSP, VSCode extension, debugging
+2. [ULG Closure Artifacts](ULG_CLOSURE_ARTIFACTS.md) — Service-worker-safe ULG JSON manifests for Eshkol WASM output
+3. [Package Manager](PACKAGE_MANAGER.md) — Project setup, dependency management
+4. [Developer Tools](DEVELOPER_TOOLS.md) — LSP, VSCode extension, debugging
 
 **Building agents that touch the host?**
 1. [Agent FFI](AGENT_FFI.md) — Native HTTP / SQLite / subprocess / fs-watch surfaces and how the AOT link wiring (`ESHKOL_HOST_AGENT_FFI_LINK_ARGS`) hooks them into compiled binaries
