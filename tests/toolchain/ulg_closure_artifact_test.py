@@ -12,6 +12,14 @@ import tempfile
 from pathlib import Path
 
 
+DEFAULT_SCHEMA = (
+    Path(__file__).resolve().parents[3]
+    / "ulg"
+    / "ulg-gpu-abi"
+    / "src"
+    / "schemas"
+    / "closure_artifact.schema.json"
+)
 REQUIRED_TOP_LEVEL = {
     "closureId",
     "sourceService",
@@ -51,12 +59,50 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     parser = argparse.ArgumentParser()
     parser.add_argument("--repo-root", type=Path, default=Path(__file__).resolve().parents[2])
     parser.add_argument("--eshkol-run", type=Path, required=True)
+    parser.add_argument("--schema", type=Path, default=DEFAULT_SCHEMA)
     return parser.parse_args(argv)
+
+
+def load_schema(schema_path: Path) -> tuple[dict[str, object] | None, str | None]:
+    if not schema_path.exists():
+        return None, f"ULG closure artifact schema missing: {schema_path}"
+    try:
+        return json.loads(schema_path.read_text(encoding="utf-8")), None
+    except json.JSONDecodeError as exc:
+        return None, f"ULG closure artifact schema is invalid JSON: {exc}"
+
+
+def schema_validation_error(
+    schema: dict[str, object],
+    artifact: dict[str, object],
+    label: str,
+) -> str | None:
+    try:
+        from jsonschema import Draft202012Validator
+        from jsonschema.exceptions import SchemaError, ValidationError
+    except ImportError as exc:
+        return f"jsonschema is required to validate {label}: {exc}"
+
+    try:
+        Draft202012Validator.check_schema(schema)
+        Draft202012Validator(schema).validate(artifact)
+    except SchemaError as exc:
+        return f"ULG closure artifact schema is invalid: {exc.message}"
+    except ValidationError as exc:
+        path = ".".join(str(item) for item in exc.path)
+        location = f" at {path}" if path else ""
+        return f"{label} failed ULG schema validation{location}: {exc.message}"
+    return None
+
+
+def read_artifact(path: Path) -> dict[str, object]:
+    return json.loads(path.read_text(encoding="utf-8"))
 
 
 def main(argv: list[str]) -> int:
     args = parse_args(argv)
     repo_root = args.repo_root.resolve()
+    schema_path = args.schema.resolve()
     script = repo_root / "scripts" / "emit_ulg_closure_artifact.py"
     source = repo_root / "examples" / "hello.esk"
 
@@ -66,6 +112,9 @@ def main(argv: list[str]) -> int:
         return fail(f"hello example missing: {source}")
     if not args.eshkol_run.exists():
         return fail(f"eshkol-run missing: {args.eshkol_run}")
+    schema, schema_error = load_schema(schema_path)
+    if schema_error:
+        return fail(schema_error)
 
     with tempfile.TemporaryDirectory(prefix="eshkol-ulg-artifact-test-") as tmp:
         temp_root = Path(tmp)
@@ -94,7 +143,10 @@ def main(argv: list[str]) -> int:
         if not artifact_path.exists():
             return fail("helper did not create artifact JSON")
 
-        artifact = json.loads(artifact_path.read_text(encoding="utf-8"))
+        artifact = read_artifact(artifact_path)
+        validation_error = schema_validation_error(schema, artifact, "default artifact")
+        if validation_error:
+            return fail(validation_error)
         missing = REQUIRED_TOP_LEVEL.difference(artifact)
         if missing:
             return fail(f"artifact missing top-level fields: {sorted(missing)}")
@@ -136,6 +188,113 @@ def main(argv: list[str]) -> int:
             return fail("parse-only artifact emission failed\n" + parse_only.stdout)
         if not parse_only_artifact.exists():
             return fail("parse-only artifact was not created")
+        parse_only_json = read_artifact(parse_only_artifact)
+        validation_error = schema_validation_error(schema, parse_only_json, "parse-only artifact")
+        if validation_error:
+            return fail(validation_error)
+
+        outputs_json = temp_root / "outputs.json"
+        outputs_json.write_text(
+            json.dumps(
+                [
+                    {
+                        "id": "acceleration",
+                        "kind": "tensor",
+                        "dtype": "f32",
+                        "shape": [3],
+                        "units": "m/s^2",
+                    }
+                ]
+            ),
+            encoding="utf-8",
+        )
+        uncertainty_json = temp_root / "uncertainty.json"
+        uncertainty_json.write_text(
+            json.dumps(
+                {
+                    "model": "deterministic",
+                    "confidence": 1.0,
+                    "notes": "AOT WASM reference path; no stochastic runtime behavior declared.",
+                }
+            ),
+            encoding="utf-8",
+        )
+        metadata_artifact = temp_root / "hello.metadata.ulg.json"
+        metadata = run(
+            [
+                sys.executable,
+                str(script),
+                str(wasm_path),
+                "--artifact",
+                str(metadata_artifact),
+                "--closure-kind",
+                "differentiable-wasm-reference",
+                "--inputs-json",
+                json.dumps(
+                    [
+                        {
+                            "id": "state",
+                            "kind": "tensor",
+                            "dtype": "f32",
+                            "shape": [3],
+                            "units": "m",
+                        }
+                    ]
+                ),
+                "--outputs-json",
+                str(outputs_json),
+                "--validity-json",
+                json.dumps({"domain": "finite f32 state vectors", "requiresJit": False}),
+                "--uncertainty-json",
+                str(uncertainty_json),
+                "--derivatives-json",
+                json.dumps(
+                    [
+                        {
+                            "of": "acceleration",
+                            "withRespectTo": "state",
+                            "method": "declared-by-frontend",
+                            "order": 1,
+                        }
+                    ]
+                ),
+            ]
+        )
+        if metadata.returncode != 0:
+            return fail("metadata artifact emission failed\n" + metadata.stdout)
+        metadata_json = read_artifact(metadata_artifact)
+        validation_error = schema_validation_error(schema, metadata_json, "metadata artifact")
+        if validation_error:
+            return fail(validation_error)
+        if metadata_json["closureKind"] != "differentiable-wasm-reference":
+            return fail("metadata closureKind override was not emitted")
+        if metadata_json["inputs"][0]["id"] != "state":
+            return fail("metadata inputs were not emitted")
+        if metadata_json["outputs"][0]["id"] != "acceleration":
+            return fail("metadata outputs were not emitted")
+        if metadata_json["validity"]["domain"] != "finite f32 state vectors":
+            return fail("metadata validity was not merged")
+        if metadata_json["validity"]["requiresJit"] is not False:
+            return fail("metadata validity changed the AOT no-JIT contract")
+        if metadata_json["uncertainty"]["model"] != "deterministic":
+            return fail("metadata uncertainty was not emitted")
+        if metadata_json["derivatives"][0]["order"] != 1:
+            return fail("metadata derivative declaration was not emitted")
+
+        unsafe_artifact = temp_root / "hello.unsafe.ulg.json"
+        unsafe = run(
+            [
+                sys.executable,
+                str(script),
+                str(wasm_path),
+                "--artifact",
+                str(unsafe_artifact),
+                "--validity-json",
+                json.dumps({"requiresJit": True}),
+            ]
+        )
+        if unsafe.returncode == 0:
+            return fail("helper accepted metadata that requires JIT")
 
     print("PASS")
     return 0

@@ -20,12 +20,21 @@ from pathlib import Path
 
 
 ABI_VERSION = "0.5"
-TOOL_VERSION = "eshkol-ulg-closure-artifact-v0.1"
+TOOL_VERSION = "eshkol-ulg-closure-artifact-v0.2"
 WASM_KIND_NAMES = {
     0: "function",
     1: "table",
     2: "memory",
     3: "global",
+}
+NO_DYNAMIC_CODE_FLAGS = ("requiresJit", "requiresEval", "requiresDynamicCode")
+SUPPORTED_METADATA_FIELDS = {
+    "closureKind",
+    "inputs",
+    "outputs",
+    "validity",
+    "uncertainty",
+    "derivatives",
 }
 
 
@@ -168,6 +177,94 @@ def display_path(path: Path) -> str:
         return path.as_posix()
 
 
+def json_type_label(expected_type: type) -> str:
+    return {
+        dict: "object",
+        list: "array",
+        str: "string",
+    }.get(expected_type, expected_type.__name__)
+
+
+def load_json_argument(raw: str, option_name: str) -> object:
+    stripped = raw.lstrip()
+    if raw.startswith("@"):
+        source = Path(raw[1:])
+        text = source.read_text(encoding="utf-8")
+    elif stripped.startswith("{") or stripped.startswith("["):
+        text = raw
+    else:
+        candidate = Path(raw)
+        if candidate.exists():
+            text = candidate.read_text(encoding="utf-8")
+        else:
+            text = raw
+
+    try:
+        return json.loads(text)
+    except json.JSONDecodeError as exc:
+        raise RuntimeError(f"{option_name} is not valid JSON: {exc}") from exc
+
+
+def expect_json_type(value: object, expected_type: type, option_name: str) -> object:
+    if not isinstance(value, expected_type):
+        label = json_type_label(expected_type)
+        raise RuntimeError(f"{option_name} must decode to a JSON {label}")
+    return value
+
+
+def load_optional_json_argument(raw: str | None, expected_type: type, option_name: str) -> object | None:
+    if raw is None:
+        return None
+    return expect_json_type(load_json_argument(raw, option_name), expected_type, option_name)
+
+
+def metadata_value(
+    metadata: dict[str, object],
+    field_name: str,
+    expected_type: type,
+) -> object | None:
+    if field_name not in metadata:
+        return None
+    return expect_json_type(
+        metadata[field_name],
+        expected_type,
+        f"--metadata-json {field_name}",
+    )
+
+
+def enforce_aot_validity(validity: dict[str, object]) -> None:
+    unsafe = [field for field in NO_DYNAMIC_CODE_FLAGS if validity.get(field) is True]
+    if unsafe:
+        names = ", ".join(unsafe)
+        raise RuntimeError(f"ULG AOT closure artifacts cannot set {names} to true")
+
+
+def apply_closure_metadata(
+    artifact: dict[str, object],
+    *,
+    inputs: list[object] | None,
+    outputs: list[object] | None,
+    validity: dict[str, object] | None,
+    uncertainty: dict[str, object] | None,
+    derivatives: list[object] | None,
+) -> None:
+    if inputs is not None:
+        artifact["inputs"] = inputs
+    if outputs is not None:
+        artifact["outputs"] = outputs
+    if validity is not None:
+        merged_validity = dict(artifact["validity"])
+        merged_validity.update(validity)
+        enforce_aot_validity(merged_validity)
+        artifact["validity"] = merged_validity
+    else:
+        enforce_aot_validity(dict(artifact["validity"]))
+    if uncertainty is not None:
+        artifact["uncertainty"] = uncertainty
+    if derivatives is not None:
+        artifact["derivatives"] = derivatives
+
+
 def find_default_eshkol_run(repo_root: Path) -> Path | None:
     candidate = repo_root / "build" / "eshkol-run"
     if candidate.exists():
@@ -212,6 +309,11 @@ def build_artifact(
     source_service: str,
     required_exports: list[str],
     compile_command: list[str] | None,
+    inputs: list[object] | None,
+    outputs: list[object] | None,
+    validity: dict[str, object] | None,
+    uncertainty: dict[str, object] | None,
+    derivatives: list[object] | None,
 ) -> dict[str, object]:
     wasm_hash = sha256_file(wasm_path)
     wasm_size = wasm_path.stat().st_size
@@ -237,7 +339,7 @@ def build_artifact(
     module_url = relative_url(wasm_path, artifact_path.parent)
     entry_export = choose_entry_export(exports)
 
-    return {
+    artifact: dict[str, object] = {
         "abiVersion": ABI_VERSION,
         "closureId": resolved_closure_id,
         "sourceService": source_service,
@@ -290,6 +392,15 @@ def build_artifact(
             ],
         },
     }
+    apply_closure_metadata(
+        artifact,
+        inputs=inputs,
+        outputs=outputs,
+        validity=validity,
+        uncertainty=uncertainty,
+        derivatives=derivatives,
+    )
+    return artifact
 
 
 def parse_args(argv: list[str]) -> argparse.Namespace:
@@ -301,8 +412,20 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     parser.add_argument("--wasm-output", type=Path, help="WASM output path for .esk inputs")
     parser.add_argument("--eshkol-run", type=Path, help="Path to eshkol-run; defaults to build/eshkol-run or PATH")
     parser.add_argument("--closure-id", help="Override the generated closureId")
-    parser.add_argument("--closure-kind", default="wasm-reference", help="ULG closureKind value")
+    parser.add_argument("--closure-kind", help="ULG closureKind value")
     parser.add_argument("--source-service", default="eshkol", help="ULG sourceService value")
+    parser.add_argument(
+        "--metadata-json",
+        help=(
+            "JSON object or JSON file path with closureKind, inputs, outputs, validity, "
+            "uncertainty, and/or derivatives"
+        ),
+    )
+    parser.add_argument("--inputs-json", help="JSON array or JSON file path for top-level inputs")
+    parser.add_argument("--outputs-json", help="JSON array or JSON file path for top-level outputs")
+    parser.add_argument("--validity-json", help="JSON object or JSON file path merged into validity")
+    parser.add_argument("--uncertainty-json", help="JSON object or JSON file path for uncertainty")
+    parser.add_argument("--derivatives-json", help="JSON array or JSON file path for derivatives")
     parser.add_argument(
         "--require-export",
         action="append",
@@ -323,6 +446,28 @@ def main(argv: list[str]) -> int:
     input_path = args.input
     artifact_path = args.artifact
     artifact_path.parent.mkdir(parents=True, exist_ok=True)
+    metadata = load_optional_json_argument(args.metadata_json, dict, "--metadata-json") or {}
+    unsupported = sorted(set(metadata) - SUPPORTED_METADATA_FIELDS)
+    if unsupported:
+        names = ", ".join(unsupported)
+        raise RuntimeError(f"--metadata-json contains unsupported field(s): {names}")
+
+    metadata_closure_kind = metadata_value(metadata, "closureKind", str)
+    closure_kind = args.closure_kind or metadata_closure_kind or "wasm-reference"
+    if not isinstance(closure_kind, str) or not closure_kind:
+        raise RuntimeError("closureKind must be a non-empty string")
+
+    metadata_inputs = metadata_value(metadata, "inputs", list)
+    metadata_outputs = metadata_value(metadata, "outputs", list)
+    metadata_validity = metadata_value(metadata, "validity", dict)
+    metadata_uncertainty = metadata_value(metadata, "uncertainty", dict)
+    metadata_derivatives = metadata_value(metadata, "derivatives", list)
+
+    cli_inputs = load_optional_json_argument(args.inputs_json, list, "--inputs-json")
+    cli_outputs = load_optional_json_argument(args.outputs_json, list, "--outputs-json")
+    cli_validity = load_optional_json_argument(args.validity_json, dict, "--validity-json")
+    cli_uncertainty = load_optional_json_argument(args.uncertainty_json, dict, "--uncertainty-json")
+    cli_derivatives = load_optional_json_argument(args.derivatives_json, list, "--derivatives-json")
 
     compile_command = None
     if args.no_compile or input_path.suffix == ".wasm":
@@ -343,11 +488,16 @@ def main(argv: list[str]) -> int:
         source_path=source_path,
         wasm_path=wasm_path,
         artifact_path=artifact_path,
-        closure_kind=args.closure_kind,
+        closure_kind=closure_kind,
         closure_id=args.closure_id,
         source_service=args.source_service,
         required_exports=args.require_export,
         compile_command=compile_command,
+        inputs=cli_inputs if cli_inputs is not None else metadata_inputs,
+        outputs=cli_outputs if cli_outputs is not None else metadata_outputs,
+        validity=cli_validity if cli_validity is not None else metadata_validity,
+        uncertainty=cli_uncertainty if cli_uncertainty is not None else metadata_uncertainty,
+        derivatives=cli_derivatives if cli_derivatives is not None else metadata_derivatives,
     )
     artifact_path.write_text(json.dumps(artifact, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     print(f"Wrote ULG closure artifact: {artifact_path}")
