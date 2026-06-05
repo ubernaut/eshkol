@@ -1,0 +1,51 @@
+;; Sierpinski Gasket in ASCII Art
+;; Recursively generates a Sierpinski triangle using proper Eshkol syntax
+
+(require stdlib)
+
+;; Generate Sierpinski triangle as a list of strings
+;; Level 0: single "*"
+;; Level n: top half is level (n-1) centered with spaces
+;;          bottom half is two level (n-1) triangles side by side
+(define (sierpinski level)
+  (if (= level 0)
+      (list "*")
+      (let* ((smaller (sierpinski (- level 1)))
+             (width (expt 2 (- level 1))))
+        (append
+          ;; Top half: pad each line with spaces on left
+          (map (lambda (line)
+                 (string-append (string-repeat " " width) line))
+               smaller)
+          ;; Bottom half: two copies side by side
+          (map (lambda (line)
+                 (string-append line " " line))
+               smaller)))))
+
+;; Display a Sierpinski triangle of given level
+(define (display-sierpinski level)
+  (display "Sierpinski Gasket - Level ")
+  (display level)
+  (newline)
+  (display (string-repeat "=" 40))
+  (newline)
+  (newline)
+  (for-each (lambda (line)
+              (display line)
+              (newline))
+            (sierpinski level))
+  (newline))
+
+;; Main: display Sierpinski gaskets of various sizes
+(display "=== SIERPINSKI GASKET ASCII ART ===")
+(newline)
+(newline)
+
+(display-sierpinski 0)
+(display-sierpinski 1)
+(display-sierpinski 2)
+(display-sierpinski 3)
+(display-sierpinski 4)
+
+(display "Done!")
+(newline)
