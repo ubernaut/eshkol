@@ -3575,6 +3575,19 @@ if(ESHKOL_BUILD_TESTS AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/toolchain/es
     )
 endif()
 
+if(ESHKOL_BUILD_TESTS AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/toolchain/ulg_closure_artifact_test.py")
+    find_program(ESHKOL_PYTHON3_EXECUTABLE NAMES python3 python)
+    if(ESHKOL_PYTHON3_EXECUTABLE)
+        add_test(
+            NAME ulg_closure_artifact_test
+            COMMAND "${ESHKOL_PYTHON3_EXECUTABLE}"
+                    "${CMAKE_CURRENT_SOURCE_DIR}/tests/toolchain/ulg_closure_artifact_test.py"
+                    "--repo-root" "${CMAKE_CURRENT_SOURCE_DIR}"
+                    "--eshkol-run" "$<TARGET_FILE:eshkol-run>"
+        )
+    endif()
+endif()
+
 if(NOT WIN32 AND ESHKOL_BUILD_TESTS AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/toolchain/freestanding_object_smoke_test.cpp")
     get_filename_component(ESHKOL_LLVM_BIN_DIR "${LLVM_CONFIG_EXECUTABLE}" DIRECTORY)
     find_program(ESHKOL_LLVM_DIS_EXECUTABLE
