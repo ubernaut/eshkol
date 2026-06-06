@@ -99,7 +99,7 @@
           "closure-residual"
         ],
         "coordinateSystem": "normalized-radial-cell",
-        "interpolation": "not-declared"
+        "interpolation": "reduced-fixture-table-contract"
       },
       "descriptorBinding": {
         "schema": "eshkol.ulg.magnetar-closure-descriptor-binding.v0",
@@ -130,6 +130,107 @@
           "sourceService": "eshkol",
           "contentAddressing": "required",
           "relaySafeTransfer": "required"
+        },
+        "tensorRuntimeContract": {
+          "schema": "eshkol.ulg.magnetar-closure-tensor-runtime-contract.v0",
+          "contractId": "eshkol:magnetar-closure-tensor-runtime-contract:v0",
+          "status": "descriptor-only",
+          "entryExport": "main",
+          "runtimeStatus": "declared-not-executed",
+          "derivativeStatus": "declared-not-computed",
+          "scientificValidation": false,
+          "tensorLayout": {
+            "coordinateSystem": "normalized-radial-cell",
+            "storageOrder": "dense-row-major",
+            "dtype": "f64"
+          },
+          "inputTensors": [
+            {
+              "id": "magnetar-state-vector",
+              "source": "artifact.inputs[0]",
+              "kind": "tensor",
+              "dtype": "f64",
+              "shape": [8],
+              "layout": "dense-row-major",
+              "units": "normalized",
+              "components": [
+                "radius",
+                "massDensity",
+                "pressure",
+                "magneticFlux",
+                "temperature",
+                "metricAlpha",
+                "metricBeta",
+                "closurePhase"
+              ]
+            },
+            {
+              "id": "closure-control-vector",
+              "source": "artifact.inputs[1]",
+              "kind": "tensor",
+              "dtype": "f64",
+              "shape": [4],
+              "layout": "dense-row-major",
+              "units": "normalized",
+              "components": [
+                "timeStep",
+                "radialCellWidth",
+                "fieldCoupling",
+                "damping"
+              ]
+            }
+          ],
+          "outputTensors": [
+            {
+              "id": "magnetar-closure-update",
+              "source": "artifact.outputs[0]",
+              "kind": "tensor",
+              "dtype": "f64",
+              "shape": [8],
+              "layout": "dense-row-major",
+              "units": "normalized delta",
+              "role": "closure-state-delta"
+            },
+            {
+              "id": "closure-residual",
+              "source": "artifact.outputs[1]",
+              "kind": "tensor",
+              "dtype": "f64",
+              "shape": [1],
+              "layout": "dense-row-major",
+              "units": "normalized",
+              "role": "admission-residual"
+            }
+          ],
+          "tableBindings": [
+            {
+              "tableId": "ulg:magnetar-radial-cell-interpolation-table:v0",
+              "tableSchema": "eshkol.ulg.magnetar-closure-interpolation-table.v0",
+              "fixtureScope": "reduced-smoke-fixture-not-magnetar-physics",
+              "sampleCount": 4,
+              "inputTensorIds": [
+                "magnetar-state-vector",
+                "closure-control-vector"
+              ],
+              "outputTensorIds": [
+                "magnetar-closure-update",
+                "closure-residual"
+              ],
+              "contentHash": "sha256:82ca16463d7ffe1d170adb266be61c3959b22a6c352751e99f0f510738a14165",
+              "requiredForExecution": false
+            }
+          ],
+          "runtimeGuards": {
+            "serviceWorkerSafe": true,
+            "hasStartSection": false,
+            "requiresHostImports": true,
+            "requiresDynamicCode": false
+          },
+          "claims": {
+            "hostRuntimeSmokeFixture": true,
+            "fullFidelityMagnetarSimulation": false,
+            "fullPhysicsValidation": false
+          }
         },
         "ulgInterpolationTable": {
           "schema": "eshkol.ulg.magnetar-closure-interpolation-table.v0",
@@ -260,6 +361,87 @@
           ],
           "status": "descriptor-bound-not-executed",
           "scientificValidation": false
+        },
+        "closureTensorRuntimeContract": {
+          "schema": "eshkol.ulg.magnetar-closure-tensor-runtime-contract.v0",
+          "contractId": "eshkol:magnetar-closure-tensor-runtime-contract:v0",
+          "status": "declared-fixture-contract",
+          "runtimeAbi": "wasm32-unknown-unknown:eshkol-host-imports-smoke-v0",
+          "executionClaim": "metadata-and-smoke-output-only",
+          "entryExport": "main",
+          "tensorMemoryModel": "host-managed-linear-f64",
+          "coordinateSystem": "normalized-radial-cell",
+          "inputTensorIds": [
+            "magnetar-state-vector",
+            "closure-control-vector"
+          ],
+          "outputTensorIds": [
+            "magnetar-closure-update",
+            "closure-residual"
+          ],
+          "tensorDescriptors": {
+            "magnetar-state-vector": {
+              "direction": "input",
+              "dtype": "f64",
+              "shape": [8],
+              "layout": "dense-row-major",
+              "units": "normalized",
+              "componentCount": 8,
+              "byteLength": 64
+            },
+            "closure-control-vector": {
+              "direction": "input",
+              "dtype": "f64",
+              "shape": [4],
+              "layout": "dense-row-major",
+              "units": "normalized",
+              "componentCount": 4,
+              "byteLength": 32
+            },
+            "magnetar-closure-update": {
+              "direction": "output",
+              "dtype": "f64",
+              "shape": [8],
+              "layout": "dense-row-major",
+              "units": "normalized delta",
+              "componentCount": 8,
+              "byteLength": 64
+            },
+            "closure-residual": {
+              "direction": "output",
+              "dtype": "f64",
+              "shape": [1],
+              "layout": "dense-row-major",
+              "units": "normalized",
+              "componentCount": 1,
+              "byteLength": 8
+            }
+          },
+          "interpolationTable": {
+            "id": "ulg:magnetar-radial-cell-interpolation-table:v0",
+            "schema": "eshkol.ulg.magnetar-closure-interpolation-table.v0",
+            "contentHash": "sha256:82ca16463d7ffe1d170adb266be61c3959b22a6c352751e99f0f510738a14165",
+            "sampleCount": 4
+          },
+          "sampleShapeValidation": {
+            "schema": "eshkol.ulg.tensor-sample-shape-validation.v0",
+            "status": "pass",
+            "validatedSampleCount": 4,
+            "validatedInputTensorIds": [
+              "magnetar-state-vector",
+              "closure-control-vector"
+            ],
+            "validatedOutputTensorIds": [
+              "magnetar-closure-update",
+              "closure-residual"
+            ],
+            "scientificValidation": false
+          },
+          "contractHash": "sha256:4b0d9c61ae83f1695978fd2f6b918bdbcab1ccca550b520c0467e7159c805d28",
+          "hashSource": "canonical-json-without-contractHash",
+          "runtimeStatus": "declared-not-executed",
+          "scientificValidation": false,
+          "fullPhysicsValidation": false
         },
         "runtimeBinding": {
           "schema": "eshkol.ulg.magnetar-closure-runtime-binding.v0",
