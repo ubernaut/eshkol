@@ -111,6 +111,28 @@ def validate_artifact(artifact: dict[str, object]) -> str | None:
     validation = artifact.get("validation", {})
     if validation.get("status") != "descriptor-only":
         return "magnetar fixture validation status is not descriptor-only"
+    output_semantics = validation.get("outputSemantics", {})
+    if output_semantics.get("schema") != "eshkol.ulg.closure-output-semantics.v0":
+        return "magnetar runtime-smoke output semantics schema is wrong"
+    if output_semantics.get("semanticScope") != "smoke-fixture":
+        return "magnetar runtime-smoke output semantics scope is wrong"
+    if output_semantics.get("scientificScope") != "none":
+        return "magnetar runtime-smoke output semantics scientific scope is wrong"
+    if output_semantics.get("scientificValidation") is not False:
+        return "magnetar runtime-smoke output semantics overstates scientific validation"
+    if output_semantics.get("entryExport") != "main":
+        return "magnetar runtime-smoke entry export is wrong"
+    if output_semantics.get("entryArgs") != [0, 0]:
+        return "magnetar runtime-smoke entry args are wrong"
+    if output_semantics.get("expectedEntryResult") != 0:
+        return "magnetar runtime-smoke expected entry result is wrong"
+    stdout = output_semantics.get("stdout", {})
+    if stdout.get("expectedText") != "1048560\n10485441048528\n":
+        return "magnetar runtime-smoke expected stdout text is wrong"
+    if stdout.get("sha256") != "sha256:34a23605b7cacbeb83ef3391ae049c0bbcf38651b552eb9630eeca2165ca5768":
+        return "magnetar runtime-smoke stdout hash is wrong"
+    if stdout.get("byteLength") != 23:
+        return "magnetar runtime-smoke stdout byte length is wrong"
     descriptor = validation.get("closureDescriptor", {})
     if descriptor.get("schema") != "eshkol.ulg.magnetar-closure-descriptor.v0":
         return "magnetar descriptor schema id is wrong"

@@ -147,6 +147,14 @@ The metadata uses
 `scientificValidation = false`. Treat it as a contract seed for ULG/MoonLab
 descriptor import work, not as a validated magnetar physics result.
 
+The metadata also carries non-scientific runtime-smoke output semantics for the
+current staged WASM: `entryExport = "main"`, `entryArgs = [0, 0]`,
+`expectedEntryResult = 0`,
+`stdout.expectedText = "1048560\n10485441048528\n"`, stdout hash
+`sha256:34a23605b7cacbeb83ef3391ae049c0bbcf38651b552eb9630eeca2165ca5768`,
+and `stdout.byteLength = 23`. PeerCompute can use that to validate the browser
+host-import smoke path, but it is not a magnetar closure physics validation.
+
 The descriptor also carries
 `validation.closureDescriptor.descriptorBinding.schema =
 "eshkol.ulg.magnetar-closure-descriptor-binding.v0"`. That binding names the
@@ -239,6 +247,12 @@ The generated artifact includes the ULG closure schema's required fields:
   `stdout.expectedText = "1048560\n1048544\n"`, and
   `scientificValidation = false`. PeerCompute can use this to validate the
   runtime smoke output without treating the closure as magnetar physics.
+- The staged magnetar descriptor fixture uses the same output-semantics schema
+  for host-runtime smoke evidence with stdout text
+  `"1048560\n10485441048528\n"`, stdout hash
+  `sha256:34a23605b7cacbeb83ef3391ae049c0bbcf38651b552eb9630eeca2165ca5768`,
+  and byte length `23`. This remains a smoke fixture with
+  `scientificValidation = false`.
 - Optional `validation.closureDescriptor` metadata. The magnetar fixture uses
   `schema = "eshkol.ulg.magnetar-closure-descriptor.v0"`,
   `descriptorRole = "magnetar-closure-contract-seed"`, typed tensor input and
