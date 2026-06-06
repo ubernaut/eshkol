@@ -1,0 +1,18 @@
+;; Magnetar closure fixture for ULG artifact export.
+;;
+;; This is intentionally a deterministic descriptor-bearing smoke, not a
+;; magnetar physics solver. The sibling metadata JSON carries the typed closure
+;; descriptor that downstream ULG/MoonLab import work can validate.
+
+(define density-seed 42)
+(define pressure-seed 13)
+(define magnetic-seed 5)
+
+(define (magnetar-closure-step density pressure magnetic)
+  (- (+ density pressure) magnetic))
+
+(define (magnetar-closure-checksum)
+  (magnetar-closure-step density-seed pressure-seed magnetic-seed))
+
+(display "magnetar-closure-fixture") (newline)
+(display "checksum: ") (display (magnetar-closure-checksum)) (newline)

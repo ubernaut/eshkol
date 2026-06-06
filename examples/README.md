@@ -1,6 +1,6 @@
 # Eshkol Examples
 
-Thirteen runnable programs spanning the language's load-bearing capabilities — automatic differentiation, parallel work-stealing, symbolic computation, the consciousness engine, real-time streaming, and physical simulation. Every example in this directory compiles cleanly, runs in well under a minute, and produces output you can actually inspect.
+Fifteen runnable programs spanning the language's load-bearing capabilities — automatic differentiation, parallel work-stealing, symbolic computation, the consciousness engine, real-time streaming, and physical simulation. Every example in this directory compiles cleanly, runs in well under a minute, and produces output you can actually inspect.
 
 ```bash
 # Compile and run any example in one command:
@@ -62,6 +62,7 @@ Exact arithmetic, the numeric tower, category-theoretic models.
 | Example | What it shows | LOC |
 |---------|--------------|----:|
 | **[milli_mag_bohrification.esk](milli_mag_bohrification.esk)** | CODATA physical-constants demonstration: ten PASS assertions covering Bohrification of the milli-magnetic model, K-homology pairing, projection round-trip | 60 |
+| **[magnetar_closure.esk](magnetar_closure.esk)** | Deterministic ULG magnetar closure descriptor fixture with typed metadata in `magnetar_closure.ulg-metadata.json` | 18 |
 
 ---
 

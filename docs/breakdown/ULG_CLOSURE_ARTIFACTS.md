@@ -122,6 +122,31 @@ bundle exporter passes the normalized timestamp through to the nested artifact
 helper, so `hello.ulg.json` and `ulg_bundle_manifest.json` record the same
 creation time. Without the flag, both files use the current UTC time.
 
+## Export the Magnetar Descriptor Fixture
+
+Eshkol also carries a bounded magnetar-oriented fixture that advances the ULG
+closure path beyond hello-only smoke without claiming scientific closure. The
+source stays deterministic and simple, while the sibling metadata file declares
+typed magnetar input/output tensors, a derivative placeholder, uncertainty, and
+descriptor-only validation:
+
+```bash
+scripts/export_ulg_closure_bundle.py \
+  examples/magnetar_closure.esk \
+  --eshkol-run build/eshkol-run \
+  --output-dir build/ulg/magnetar-closure-bundle \
+  --name magnetar-closure \
+  --metadata-json examples/magnetar_closure.ulg-metadata.json \
+  --require-export main \
+  --created-at 2026-06-06T12:34:56Z
+```
+
+The metadata uses
+`validation.closureDescriptor.schema =
+"eshkol.ulg.magnetar-closure-descriptor.v0"` and keeps
+`scientificValidation = false`. Treat it as a contract seed for ULG/MoonLab
+descriptor import work, not as a validated magnetar physics result.
+
 For an already-built module, pass the `.wasm` file instead:
 
 ```bash
@@ -156,6 +181,12 @@ The manual bundle export path is covered by:
 
 ```bash
 ctest --test-dir build -R '^ulg_closure_bundle_export_test$' --output-on-failure
+```
+
+The magnetar descriptor fixture path is covered by:
+
+```bash
+ctest --test-dir build -R '^ulg_magnetar_closure_fixture_test$' --output-on-failure
 ```
 
 The browser host-import surface is covered by:
@@ -196,6 +227,11 @@ The generated artifact includes the ULG closure schema's required fields:
   `stdout.expectedText = "1048560\n1048544\n"`, and
   `scientificValidation = false`. PeerCompute can use this to validate the
   runtime smoke output without treating the closure as magnetar physics.
+- Optional `validation.closureDescriptor` metadata. The magnetar fixture uses
+  `schema = "eshkol.ulg.magnetar-closure-descriptor.v0"`,
+  `descriptorRole = "magnetar-closure-contract-seed"`, typed tensor input and
+  output IDs, a declared first-derivative placeholder, and
+  `scientificValidation = false`.
 - `provenance` hashes for the source or input WASM and emitted module.
 
 The helper intentionally does not infer physics tensor descriptors or closure

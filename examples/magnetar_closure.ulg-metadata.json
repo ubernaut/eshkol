@@ -1,0 +1,112 @@
+{
+  "closureKind": "magnetar-closure-descriptor-fixture",
+  "inputs": [
+    {
+      "id": "magnetar-state-vector",
+      "kind": "tensor",
+      "dtype": "f64",
+      "shape": [8],
+      "layout": "dense-row-major",
+      "units": "normalized",
+      "components": [
+        "radius",
+        "massDensity",
+        "pressure",
+        "magneticFlux",
+        "temperature",
+        "metricAlpha",
+        "metricBeta",
+        "closurePhase"
+      ]
+    },
+    {
+      "id": "closure-control-vector",
+      "kind": "tensor",
+      "dtype": "f64",
+      "shape": [4],
+      "layout": "dense-row-major",
+      "units": "normalized",
+      "components": [
+        "timeStep",
+        "radialCellWidth",
+        "fieldCoupling",
+        "damping"
+      ]
+    }
+  ],
+  "outputs": [
+    {
+      "id": "magnetar-closure-update",
+      "kind": "tensor",
+      "dtype": "f64",
+      "shape": [8],
+      "layout": "dense-row-major",
+      "units": "normalized delta",
+      "role": "closure-state-delta"
+    },
+    {
+      "id": "closure-residual",
+      "kind": "tensor",
+      "dtype": "f64",
+      "shape": [1],
+      "layout": "dense-row-major",
+      "units": "normalized",
+      "role": "admission-residual"
+    }
+  ],
+  "validity": {
+    "domain": "dimensionless magnetar closure descriptor fixture",
+    "requiresJit": false,
+    "requiresEval": false,
+    "requiresDynamicCode": false,
+    "requiresNetwork": false
+  },
+  "validation": {
+    "status": "descriptor-only",
+    "validationMode": "eshkol-static-magnetar-closure-descriptor",
+    "closureDescriptor": {
+      "schema": "eshkol.ulg.magnetar-closure-descriptor.v0",
+      "descriptorRole": "magnetar-closure-contract-seed",
+      "entryExport": "main",
+      "fixtureChecksum": 50,
+      "tensorContract": {
+        "inputIds": [
+          "magnetar-state-vector",
+          "closure-control-vector"
+        ],
+        "outputIds": [
+          "magnetar-closure-update",
+          "closure-residual"
+        ],
+        "coordinateSystem": "normalized-radial-cell",
+        "interpolation": "not-declared"
+      },
+      "nextContractFields": [
+        "ulgInterpolationTableId",
+        "moonlabClosureSurfaceSampleIds",
+        "peercomputeProductTopologyBinding"
+      ],
+      "scientificValidation": false,
+      "notes": [
+        "Validates descriptor packaging and WASM export only.",
+        "Does not validate magnetar closure physics."
+      ]
+    }
+  },
+  "uncertainty": {
+    "model": "descriptor-only",
+    "scientificConfidence": 0.0,
+    "contractConfidence": 1.0,
+    "notes": "The fixture records tensor intent, not calibrated physics uncertainty."
+  },
+  "derivatives": [
+    {
+      "of": "magnetar-closure-update",
+      "withRespectTo": "magnetar-state-vector",
+      "method": "declared-contract-placeholder",
+      "order": 1,
+      "shape": [8, 8],
+      "status": "declared-not-computed"
+    }
+  ]
+}
