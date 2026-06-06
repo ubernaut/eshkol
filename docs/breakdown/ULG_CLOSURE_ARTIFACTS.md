@@ -147,6 +147,17 @@ The metadata uses
 `scientificValidation = false`. Treat it as a contract seed for ULG/MoonLab
 descriptor import work, not as a validated magnetar physics result.
 
+The descriptor also carries
+`validation.closureDescriptor.descriptorBinding.schema =
+"eshkol.ulg.magnetar-closure-descriptor-binding.v0"`. That binding names the
+PeerCompute `peercompute.ulg.handoff-service-envelope.v0` relay wrapper, the
+`peercompute.ulg.handoff-transfer-manifest.v0` transfer manifest, the declared
+ULG interpolation-table id, MoonLab's normalized four-family magnetar reference
+suite (`sha256:5cef4349b2bdbfe619ca60a00de91297f4b0b3c050cc1a82858f61f6c2941de3`),
+MoonLab closure-surface sample ids, and the reduced PeerCompute product-topology
+binding. Runtime execution and derivative production remain
+`declared-not-executed` / `declared-not-computed`.
+
 For an already-built module, pass the `.wasm` file instead:
 
 ```bash
@@ -232,6 +243,11 @@ The generated artifact includes the ULG closure schema's required fields:
   `descriptorRole = "magnetar-closure-contract-seed"`, typed tensor input and
   output IDs, a declared first-derivative placeholder, and
   `scientificValidation = false`.
+- Optional `validation.closureDescriptor.descriptorBinding` metadata. The
+  magnetar fixture uses this to bind the descriptor to PeerCompute's durable
+  handoff envelope schema, the transfer manifest schema, MoonLab normalized
+  reference-suite identity/hash, declared closure-surface sample ids, a reduced
+  product-topology binding, and explicit declared-not-executed runtime status.
 - `provenance` hashes for the source or input WASM and emitted module.
 
 The helper intentionally does not infer physics tensor descriptors or closure
