@@ -325,8 +325,95 @@ def parse_ulg_source_contracts(source_path: Path | None) -> list[dict[str, objec
         )
         if parsed["scientificValidation"] is not False or parsed["fullPhysicsValidation"] is not False:
             raise RuntimeError(f"{SOURCE_CONTRACT_MARKER} on line {line_number} overstates validation")
+        metadata_path = parsed.get("metadataPath")
+        if metadata_path is not None:
+            metadata_relative_path = Path(str(metadata_path))
+            if metadata_relative_path.is_absolute() or ".." in metadata_relative_path.parts:
+                raise RuntimeError(
+                    f"{SOURCE_CONTRACT_MARKER} metadataPath on line {line_number} must be source-relative"
+                )
+            if not (source_path.parent / metadata_relative_path).exists():
+                raise RuntimeError(
+                    f"{SOURCE_CONTRACT_MARKER} metadataPath on line {line_number} does not exist: "
+                    f"{metadata_relative_path.as_posix()}"
+                )
+            parsed["metadataPath"] = metadata_relative_path.as_posix()
         contracts.append(parsed)
     return contracts
+
+
+def get_nested_mapping(source: dict[str, object], path: tuple[str, ...]) -> dict[str, object]:
+    current: object = source
+    for key in path:
+        if not isinstance(current, dict):
+            return {}
+        current = current.get(key)
+    return current if isinstance(current, dict) else {}
+
+
+def require_source_contract_value(
+    contract: dict[str, object],
+    field_name: str,
+    expected: object,
+    label: str,
+) -> None:
+    if contract.get(field_name) != expected:
+        line_number = contract.get("line", "?")
+        raise RuntimeError(
+            f"{SOURCE_CONTRACT_MARKER} on line {line_number} declares {field_name}="
+            f"{contract.get(field_name)!r}, but {label} is {expected!r}"
+        )
+
+
+def validate_source_contracts(source_contracts: list[dict[str, object]], artifact: dict[str, object]) -> None:
+    if not source_contracts:
+        return
+    execution = get_nested_mapping(artifact, ("execution",))
+    descriptor_binding = get_nested_mapping(
+        artifact,
+        ("validation", "closureDescriptor", "descriptorBinding"),
+    )
+    tensor_runtime_contract = get_nested_mapping(descriptor_binding, ("tensorRuntimeContract",))
+    compact_runtime_contract = get_nested_mapping(descriptor_binding, ("closureTensorRuntimeContract",))
+    tensor_contract_id = tensor_runtime_contract.get("contractId")
+    compact_contract_id = compact_runtime_contract.get("contractId")
+
+    for contract in source_contracts:
+        line_number = contract.get("line", "?")
+        require_source_contract_value(
+            contract,
+            "schema",
+            "eshkol.ulg.define-ulg-closure-source.v0",
+            "the supported source contract schema",
+        )
+        require_source_contract_value(contract, "closureKind", artifact.get("closureKind"), "artifact closureKind")
+        require_source_contract_value(contract, "entryExport", execution.get("entryExport"), "artifact execution.entryExport")
+        if tensor_contract_id is None:
+            raise RuntimeError(
+                f"{SOURCE_CONTRACT_MARKER} on line {line_number} declares tensorRuntimeContract, "
+                "but artifact metadata lacks validation.closureDescriptor.descriptorBinding."
+                "tensorRuntimeContract.contractId"
+            )
+        require_source_contract_value(
+            contract,
+            "tensorRuntimeContract",
+            tensor_contract_id,
+            "artifact tensorRuntimeContract.contractId",
+        )
+        if compact_contract_id is None:
+            raise RuntimeError(
+                f"{SOURCE_CONTRACT_MARKER} on line {line_number} declares tensorRuntimeContract, "
+                "but artifact metadata lacks validation.closureDescriptor.descriptorBinding."
+                "closureTensorRuntimeContract.contractId"
+            )
+        require_source_contract_value(
+            contract,
+            "tensorRuntimeContract",
+            compact_contract_id,
+            "artifact closureTensorRuntimeContract.contractId",
+        )
+        if contract.get("scientificValidation") is not False or contract.get("fullPhysicsValidation") is not False:
+            raise RuntimeError(f"{SOURCE_CONTRACT_MARKER} on line {line_number} overstates validation")
 
 
 def utc_now_string() -> str:
@@ -572,6 +659,8 @@ def build_artifact(
             "wasmPath": module_url,
             "methodHash": f"sha256:{method_hash}",
             "inputHash": f"sha256:{source_hash or wasm_hash}",
+            "sourceSha256": f"sha256:{source_hash}" if source_hash else None,
+            "wasmSha256": f"sha256:{wasm_hash}",
             "codeVersion": TOOL_VERSION,
             "createdAt": created_at,
             "compileCommand": compile_command,
@@ -591,6 +680,7 @@ def build_artifact(
         uncertainty=uncertainty,
         derivatives=derivatives,
     )
+    validate_source_contracts(source_contracts, artifact)
     return artifact
 
 

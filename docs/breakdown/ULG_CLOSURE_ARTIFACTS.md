@@ -154,7 +154,10 @@ source marker and records it under `provenance.sourceContracts[]`, which lets
 ULG/PeerCompute verify the source-level closure intent before a future
 language-level `define-ulg-closure` special form exists. The marker is
 provenance only; it does not change the compiled program and still requires
-`scientificValidation = false` plus `fullPhysicsValidation = false`.
+`scientificValidation = false` plus `fullPhysicsValidation = false`. The helper
+also rejects source markers that disagree with the emitted artifact's
+`closureKind`, `execution.entryExport`, or tensor-runtime contract ids, and it
+records explicit `provenance.sourceSha256` and `provenance.wasmSha256` hashes.
 
 The metadata also carries non-scientific runtime-smoke output semantics for the
 current staged WASM: `entryExport = "main"`, `entryArgs = [0, 0]`,
@@ -226,7 +229,8 @@ schema checks the typed closure tensors, the tensor/runtime contract, the table
 input/output tensor shapes, runtime guard flags, and the absence of any
 full-fidelity or scientific validation claim. The same test also verifies that
 the source-level `@define-ulg-closure` marker is preserved in artifact
-provenance without becoming a runtime/scientific validation claim.
+provenance, points at the sibling metadata JSON, and agrees with the emitted
+descriptor metadata without becoming a runtime/scientific validation claim.
 
 The browser host-import surface is covered by:
 
@@ -308,6 +312,9 @@ The generated artifact includes the ULG closure schema's required fields:
   "wasm32-unknown-unknown:eshkol-host-imports-smoke-v0"` while still limiting
   the execution claim to `"metadata-and-smoke-output-only"`.
 - `provenance` hashes for the source or input WASM and emitted module.
+  Source-backed artifacts record `sourceSha256`, `wasmSha256`, and
+  `sourceContracts[]` in addition to the existing `inputHash`/`methodHash`
+  fields.
 
 The helper intentionally does not infer scientific physics tensor descriptors or
 validated closure interpolation tables yet. The magnetar table above is a

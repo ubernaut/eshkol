@@ -3,7 +3,7 @@
 ;; This is intentionally a deterministic descriptor-bearing smoke, not a
 ;; magnetar physics solver. The sibling metadata JSON carries the typed closure
 ;; descriptor that downstream ULG/MoonLab import work can validate.
-;; @define-ulg-closure schema=eshkol.ulg.define-ulg-closure-source.v0 closureKind=magnetar-closure-descriptor-fixture entryExport=main tensorRuntimeContract=eshkol:magnetar-closure-tensor-runtime-contract:v0 scientificValidation=false fullPhysicsValidation=false
+;; @define-ulg-closure schema=eshkol.ulg.define-ulg-closure-source.v0 closureKind=magnetar-closure-descriptor-fixture entryExport=main tensorRuntimeContract=eshkol:magnetar-closure-tensor-runtime-contract:v0 metadataPath=magnetar_closure.ulg-metadata.json scientificValidation=false fullPhysicsValidation=false
 
 (define density-seed 42)
 (define pressure-seed 13)
