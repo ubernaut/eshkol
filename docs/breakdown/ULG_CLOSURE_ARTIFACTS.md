@@ -52,6 +52,46 @@ scripts/emit_ulg_closure_artifact.py \
 For existing `.wasm` inputs the helper does not run the compiler. It only parses
 the WASM header, import section, and export section before writing JSON.
 
+## Export a Manual Deploy Bundle
+
+```bash
+scripts/export_ulg_closure_bundle.py \
+  examples/hello.esk \
+  --eshkol-run build/eshkol-run \
+  --output-dir build/ulg/hello-bundle \
+  --name hello
+```
+
+The command stages a static bundle:
+
+- `build/ulg/hello-bundle/hello.wasm`: Eshkol WASM module.
+- `build/ulg/hello-bundle/hello.ulg.json`: ULG closure artifact with a module
+  URL relative to the artifact file.
+- `build/ulg/hello-bundle/schemas/ulg/closure_artifact.schema.json`: schema
+  snapshot copied from this Eshkol checkout.
+- `build/ulg/hello-bundle/ulg_bundle_manifest.json`: local manifest with file
+  paths, byte lengths, SHA-256 hashes, and manual copy notes.
+
+For an already-built module, pass the `.wasm` file instead:
+
+```bash
+scripts/export_ulg_closure_bundle.py \
+  build/ulg/hello.wasm \
+  --output-dir build/ulg/hello-bundle \
+  --name hello
+```
+
+Manual deployment checklist:
+
+1. Build or receive the target `.esk` or `.wasm` input locally.
+2. Run `scripts/export_ulg_closure_bundle.py` into a fresh output directory.
+3. Copy the files listed in `ulg_bundle_manifest.json` under
+   `manualDeploy.copyFiles`.
+4. Keep the artifact JSON and WASM module in the same served directory unless
+   the artifact JSON is regenerated with a different relative module URL.
+5. Keep the schema snapshot beside the bundle or record its hash from
+   `schemaSnapshot.sha256` when importing into ULG/PeerCompute.
+
 ## Validate the Contract
 
 ```bash
@@ -61,6 +101,12 @@ ctest --test-dir build -R '^ulg_closure_artifact_test$' --output-on-failure
 The regression test uses the repo-local schema by default. Pass `--schema` to
 `tests/toolchain/ulg_closure_artifact_test.py` only when intentionally checking
 against a newer ULG schema snapshot.
+
+The manual bundle export path is covered by:
+
+```bash
+ctest --test-dir build -R '^ulg_closure_bundle_export_test$' --output-on-failure
+```
 
 ## Artifact Contract
 
