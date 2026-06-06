@@ -14,7 +14,39 @@
     "execution": { "type": "object" },
     "validity": { "type": "object" },
     "uncertainty": { "type": "object" },
-    "validation": { "type": "object" },
+    "validation": {
+      "type": "object",
+      "additionalProperties": true,
+      "properties": {
+        "status": { "type": "string" },
+        "validationMode": { "type": "string" },
+        "outputSemantics": {
+          "type": "object",
+          "additionalProperties": true,
+          "properties": {
+            "schema": { "type": "string" },
+            "semanticRole": { "type": "string" },
+            "semanticScope": { "type": "string" },
+            "scientificScope": { "type": "string" },
+            "entryExport": { "type": "string" },
+            "entryArgs": { "type": "array" },
+            "expectedEntryResult": {},
+            "stdout": {
+              "type": "object",
+              "additionalProperties": true,
+              "properties": {
+                "encoding": { "type": "string" },
+                "expectedText": { "type": "string" },
+                "sha256": { "type": "string" },
+                "byteLength": { "type": "integer", "minimum": 0 }
+              }
+            },
+            "scientificValidation": { "type": "boolean" },
+            "notes": { "type": "array" }
+          }
+        }
+      }
+    },
     "provenance": { "type": "object" }
   }
 }

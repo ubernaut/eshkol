@@ -20,7 +20,7 @@ from pathlib import Path
 
 
 ABI_VERSION = "0.5"
-TOOL_VERSION = "eshkol-ulg-closure-artifact-v0.2"
+TOOL_VERSION = "eshkol-ulg-closure-artifact-v0.3"
 WASM_KIND_NAMES = {
     0: "function",
     1: "table",
@@ -42,6 +42,7 @@ SUPPORTED_METADATA_FIELDS = {
     "inputs",
     "outputs",
     "validity",
+    "validation",
     "uncertainty",
     "derivatives",
 }
@@ -336,6 +337,7 @@ def apply_closure_metadata(
     inputs: list[object] | None,
     outputs: list[object] | None,
     validity: dict[str, object] | None,
+    validation: dict[str, object] | None,
     uncertainty: dict[str, object] | None,
     derivatives: list[object] | None,
 ) -> None:
@@ -350,6 +352,8 @@ def apply_closure_metadata(
         artifact["validity"] = merged_validity
     else:
         enforce_aot_validity(dict(artifact["validity"]))
+    if validation is not None:
+        artifact["validation"] = validation
     if uncertainty is not None:
         artifact["uncertainty"] = uncertainty
     if derivatives is not None:
@@ -403,6 +407,7 @@ def build_artifact(
     inputs: list[object] | None,
     outputs: list[object] | None,
     validity: dict[str, object] | None,
+    validation: dict[str, object] | None,
     uncertainty: dict[str, object] | None,
     derivatives: list[object] | None,
 ) -> dict[str, object]:
@@ -500,6 +505,7 @@ def build_artifact(
         inputs=inputs,
         outputs=outputs,
         validity=validity,
+        validation=validation,
         uncertainty=uncertainty,
         derivatives=derivatives,
     )
@@ -521,12 +527,13 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
         "--metadata-json",
         help=(
             "JSON object or JSON file path with closureKind, inputs, outputs, validity, "
-            "uncertainty, and/or derivatives"
+            "validation, uncertainty, and/or derivatives"
         ),
     )
     parser.add_argument("--inputs-json", help="JSON array or JSON file path for top-level inputs")
     parser.add_argument("--outputs-json", help="JSON array or JSON file path for top-level outputs")
     parser.add_argument("--validity-json", help="JSON object or JSON file path merged into validity")
+    parser.add_argument("--validation-json", help="JSON object or JSON file path for top-level validation metadata")
     parser.add_argument("--uncertainty-json", help="JSON object or JSON file path for uncertainty")
     parser.add_argument("--derivatives-json", help="JSON array or JSON file path for derivatives")
     parser.add_argument(
@@ -563,12 +570,14 @@ def main(argv: list[str]) -> int:
     metadata_inputs = metadata_value(metadata, "inputs", list)
     metadata_outputs = metadata_value(metadata, "outputs", list)
     metadata_validity = metadata_value(metadata, "validity", dict)
+    metadata_validation = metadata_value(metadata, "validation", dict)
     metadata_uncertainty = metadata_value(metadata, "uncertainty", dict)
     metadata_derivatives = metadata_value(metadata, "derivatives", list)
 
     cli_inputs = load_optional_json_argument(args.inputs_json, list, "--inputs-json")
     cli_outputs = load_optional_json_argument(args.outputs_json, list, "--outputs-json")
     cli_validity = load_optional_json_argument(args.validity_json, dict, "--validity-json")
+    cli_validation = load_optional_json_argument(args.validation_json, dict, "--validation-json")
     cli_uncertainty = load_optional_json_argument(args.uncertainty_json, dict, "--uncertainty-json")
     cli_derivatives = load_optional_json_argument(args.derivatives_json, list, "--derivatives-json")
 
@@ -599,6 +608,7 @@ def main(argv: list[str]) -> int:
         inputs=cli_inputs if cli_inputs is not None else metadata_inputs,
         outputs=cli_outputs if cli_outputs is not None else metadata_outputs,
         validity=cli_validity if cli_validity is not None else metadata_validity,
+        validation=cli_validation if cli_validation is not None else metadata_validation,
         uncertainty=cli_uncertainty if cli_uncertainty is not None else metadata_uncertainty,
         derivatives=cli_derivatives if cli_derivatives is not None else metadata_derivatives,
     )

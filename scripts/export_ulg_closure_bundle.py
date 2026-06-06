@@ -101,6 +101,7 @@ def build_helper_command(
     pass_arg(command, "--inputs-json", args.inputs_json)
     pass_arg(command, "--outputs-json", args.outputs_json)
     pass_arg(command, "--validity-json", args.validity_json)
+    pass_arg(command, "--validation-json", args.validation_json)
     pass_arg(command, "--uncertainty-json", args.uncertainty_json)
     pass_arg(command, "--derivatives-json", args.derivatives_json)
     pass_repeated(command, "--require-export", args.require_export)
@@ -200,6 +201,7 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     parser.add_argument("--inputs-json", help="JSON array or JSON file path for top-level inputs")
     parser.add_argument("--outputs-json", help="JSON array or JSON file path for top-level outputs")
     parser.add_argument("--validity-json", help="JSON object or JSON file path merged into validity")
+    parser.add_argument("--validation-json", help="JSON object or JSON file path for top-level validation metadata")
     parser.add_argument("--uncertainty-json", help="JSON object or JSON file path for uncertainty")
     parser.add_argument("--derivatives-json", help="JSON array or JSON file path for derivatives")
     parser.add_argument(

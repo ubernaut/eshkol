@@ -75,6 +75,46 @@ The command stages a static bundle:
 - `build/ulg/hello-bundle/ulg_bundle_manifest.json`: local manifest with file
   paths, byte lengths, SHA-256 hashes, and manual copy notes.
 
+For the staged hello closure, attach output semantics under validation metadata
+so downstream systems can treat the captured stdout as a validated smoke
+contract instead of a scientific result:
+
+```bash
+cat > build/ulg/hello-validation.json <<'JSON'
+{
+  "status": "pass",
+  "validationMode": "eshkol-static-closure-smoke",
+  "outputSemantics": {
+    "schema": "eshkol.ulg.closure-output-semantics.v0",
+    "semanticRole": "expected-output-smoke",
+    "semanticScope": "smoke-fixture",
+    "scientificScope": "none",
+    "entryExport": "main",
+    "entryArgs": [0, 0],
+    "expectedEntryResult": 0,
+    "stdout": {
+      "encoding": "utf-8",
+      "expectedText": "1048560\n1048544\n",
+      "sha256": "sha256:675d2e8686b6a85ffaa5751fba535c108d23ba941f1890d0a102619ec2cdf20d",
+      "byteLength": 16
+    },
+    "scientificValidation": false,
+    "notes": [
+      "Validates deterministic Eshkol hello runtime output only.",
+      "Does not validate magnetar closure physics."
+    ]
+  }
+}
+JSON
+
+scripts/export_ulg_closure_bundle.py \
+  examples/hello.esk \
+  --eshkol-run build/eshkol-run \
+  --output-dir build/ulg/hello-bundle \
+  --name hello \
+  --validation-json build/ulg/hello-validation.json
+```
+
 For an already-built module, pass the `.wasm` file instead:
 
 ```bash
@@ -141,6 +181,14 @@ The generated artifact includes the ULG closure schema's required fields:
 - `execution.serviceWorkerSafe = true`.
 - `validity.requiresJit = false`, `requiresEval = false`, and
   `requiresDynamicCode = false`.
+- Optional `validation.outputSemantics` metadata. For the staged hello closure,
+  use `schema = "eshkol.ulg.closure-output-semantics.v0"`,
+  `semanticRole = "expected-output-smoke"`, `semanticScope = "smoke-fixture"`,
+  `scientificScope = "none"`, `entryExport = "main"`, `entryArgs = [0, 0]`,
+  `expectedEntryResult = 0`,
+  `stdout.expectedText = "1048560\n1048544\n"`, and
+  `scientificValidation = false`. PeerCompute can use this to validate the
+  runtime smoke output without treating the closure as magnetar physics.
 - `provenance` hashes for the source or input WASM and emitted module.
 
 The helper intentionally does not infer physics tensor descriptors or closure

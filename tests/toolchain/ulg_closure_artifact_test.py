@@ -262,6 +262,36 @@ def main(argv: list[str]) -> int:
             ),
             encoding="utf-8",
         )
+        validation_json = temp_root / "validation.json"
+        validation_json.write_text(
+            json.dumps(
+                {
+                    "status": "pass",
+                    "validationMode": "eshkol-static-closure-smoke",
+                    "outputSemantics": {
+                        "schema": "eshkol.ulg.closure-output-semantics.v0",
+                        "semanticRole": "expected-output-smoke",
+                        "semanticScope": "smoke-fixture",
+                        "scientificScope": "none",
+                        "entryExport": "main",
+                        "entryArgs": [0, 0],
+                        "expectedEntryResult": 0,
+                        "stdout": {
+                            "encoding": "utf-8",
+                            "expectedText": "1048560\n1048544\n",
+                            "sha256": "sha256:675d2e8686b6a85ffaa5751fba535c108d23ba941f1890d0a102619ec2cdf20d",
+                            "byteLength": 16,
+                        },
+                        "scientificValidation": False,
+                        "notes": [
+                            "Validates deterministic Eshkol hello runtime output only.",
+                            "Does not validate magnetar closure physics.",
+                        ],
+                    },
+                }
+            ),
+            encoding="utf-8",
+        )
         metadata_artifact = temp_root / "hello.metadata.ulg.json"
         metadata = run(
             [
@@ -288,6 +318,8 @@ def main(argv: list[str]) -> int:
                 str(outputs_json),
                 "--validity-json",
                 json.dumps({"domain": "finite f32 state vectors", "requiresJit": False}),
+                "--validation-json",
+                str(validation_json),
                 "--uncertainty-json",
                 str(uncertainty_json),
                 "--derivatives-json",
@@ -319,6 +351,23 @@ def main(argv: list[str]) -> int:
             return fail("metadata validity was not merged")
         if metadata_json["validity"]["requiresJit"] is not False:
             return fail("metadata validity changed the AOT no-JIT contract")
+        output_semantics = metadata_json["validation"]["outputSemantics"]
+        if output_semantics["schema"] != "eshkol.ulg.closure-output-semantics.v0":
+            return fail("metadata validation output semantics schema was not emitted")
+        if output_semantics["semanticRole"] != "expected-output-smoke":
+            return fail("metadata validation output semantic role was not emitted")
+        if output_semantics["semanticScope"] != "smoke-fixture":
+            return fail("metadata validation output semantics scope was not emitted")
+        if output_semantics["entryArgs"] != [0, 0]:
+            return fail("metadata validation entry args were not emitted")
+        if output_semantics["expectedEntryResult"] != 0:
+            return fail("metadata validation expected entry result was not emitted")
+        if output_semantics["stdout"]["byteLength"] != 16:
+            return fail("metadata validation stdout byte length was not emitted")
+        if output_semantics["stdout"]["sha256"] != "sha256:675d2e8686b6a85ffaa5751fba535c108d23ba941f1890d0a102619ec2cdf20d":
+            return fail("metadata validation stdout hash was not emitted")
+        if output_semantics["scientificValidation"] is not False:
+            return fail("metadata validation scientific scope was overstated")
         if metadata_json["uncertainty"]["model"] != "deterministic":
             return fail("metadata uncertainty was not emitted")
         if metadata_json["derivatives"][0]["order"] != 1:
