@@ -151,13 +151,16 @@ The `.esk` source itself carries a non-executing
 `;; @define-ulg-closure ...` marker with schema
 `eshkol.ulg.define-ulg-closure-source.v0`. The artifact helper parses that
 source marker and records it under `provenance.sourceContracts[]`, which lets
-ULG/PeerCompute verify the source-level closure intent before a future
-language-level `define-ulg-closure` special form exists. The marker is
-provenance only; it does not change the compiled program and still requires
-`scientificValidation = false` plus `fullPhysicsValidation = false`. The helper
-also rejects source markers that disagree with the emitted artifact's
-`closureKind`, `execution.entryExport`, or tensor-runtime contract ids, and it
-records explicit `provenance.sourceSha256` and `provenance.wasmSha256` hashes.
+ULG/PeerCompute verify the source-level closure intent before a future compiler
+special form is wired. As a preparatory step, the helper also understands a
+top-level `(define-ulg-closure ...)` metadata form with the same fields; current
+magnetar source keeps using the comment marker so its source hash remains
+stable. Both syntaxes are provenance only; they do not change the compiled
+program and still require `scientificValidation = false` plus
+`fullPhysicsValidation = false`. The helper also rejects source contracts that
+disagree with the emitted artifact's `closureKind`, `execution.entryExport`, or
+tensor-runtime contract ids, and it records explicit `provenance.sourceSha256`
+and `provenance.wasmSha256` hashes.
 
 The metadata also carries non-scientific runtime-smoke output semantics for the
 current staged WASM: `entryExport = "main"`, `entryArgs = [0, 0]`,
@@ -230,7 +233,9 @@ input/output tensor shapes, runtime guard flags, and the absence of any
 full-fidelity or scientific validation claim. The same test also verifies that
 the source-level `@define-ulg-closure` marker is preserved in artifact
 provenance, points at the sibling metadata JSON, and agrees with the emitted
-descriptor metadata without becoming a runtime/scientific validation claim.
+descriptor metadata without becoming a runtime/scientific validation claim. It
+also exercises the preparatory `(define-ulg-closure ...)` parser path and
+rejects a scientific-validation overclaim from that form syntax.
 
 The browser host-import surface is covered by:
 

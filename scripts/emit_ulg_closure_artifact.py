@@ -48,6 +48,7 @@ SUPPORTED_METADATA_FIELDS = {
     "derivatives",
 }
 SOURCE_CONTRACT_MARKER = "@define-ulg-closure"
+SOURCE_CONTRACT_FORM = "define-ulg-closure"
 SOURCE_CONTRACT_REQUIRED_FIELDS = {
     "schema",
     "closureKind",
@@ -63,6 +64,10 @@ SOURCE_CONTRACT_SUPPORTED_FIELDS = SOURCE_CONTRACT_REQUIRED_FIELDS | {
 
 
 class WasmFormatError(ValueError):
+    pass
+
+
+class SourceContractFormError(RuntimeError):
     pass
 
 
@@ -283,62 +288,260 @@ def display_path(path: Path) -> str:
         return path.as_posix()
 
 
-def parse_source_contract_bool(value: str, field_name: str, line_number: int) -> bool:
-    normalized = value.strip().lower()
-    if normalized == "true":
+def parse_source_contract_bool(value: object, field_name: str, line_number: int, label: str) -> bool:
+    if isinstance(value, bool):
+        return value
+    normalized = str(value).strip().lower()
+    if normalized in ("true", "#t"):
         return True
-    if normalized == "false":
+    if normalized in ("false", "#f"):
         return False
-    raise RuntimeError(f"{SOURCE_CONTRACT_MARKER} {field_name} on line {line_number} must be true or false")
+    raise RuntimeError(f"{label} {field_name} on line {line_number} must be true or false")
+
+
+def normalize_source_contract_key(raw_key: object) -> str:
+    key = str(raw_key)
+    if key.startswith("#:"):
+        key = key[2:]
+    elif key.startswith(":"):
+        key = key[1:]
+    return key
+
+
+def normalize_source_contract(
+    parsed: dict[str, object],
+    *,
+    line_number: int,
+    label: str,
+    source_path: Path,
+) -> dict[str, object]:
+    missing = sorted(SOURCE_CONTRACT_REQUIRED_FIELDS - set(parsed))
+    if missing:
+        names = ", ".join(missing)
+        raise RuntimeError(f"{label} on line {line_number} is missing: {names}")
+    parsed["scientificValidation"] = parse_source_contract_bool(
+        parsed["scientificValidation"],
+        "scientificValidation",
+        line_number,
+        label,
+    )
+    parsed["fullPhysicsValidation"] = parse_source_contract_bool(
+        parsed["fullPhysicsValidation"],
+        "fullPhysicsValidation",
+        line_number,
+        label,
+    )
+    if parsed["scientificValidation"] is not False or parsed["fullPhysicsValidation"] is not False:
+        raise RuntimeError(f"{label} on line {line_number} overstates validation")
+    metadata_path = parsed.get("metadataPath")
+    if metadata_path is not None:
+        metadata_relative_path = Path(str(metadata_path))
+        if metadata_relative_path.is_absolute() or ".." in metadata_relative_path.parts:
+            raise RuntimeError(f"{label} metadataPath on line {line_number} must be source-relative")
+        if not (source_path.parent / metadata_relative_path).exists():
+            raise RuntimeError(
+                f"{label} metadataPath on line {line_number} does not exist: "
+                f"{metadata_relative_path.as_posix()}"
+            )
+        parsed["metadataPath"] = metadata_relative_path.as_posix()
+    return parsed
+
+
+def parse_source_contract_marker(line: str, line_number: int, source_path: Path) -> dict[str, object]:
+    raw_fields = line.split(SOURCE_CONTRACT_MARKER, 1)[1].strip()
+    parsed: dict[str, object] = {"line": line_number}
+    for token in shlex.split(raw_fields):
+        if "=" not in token:
+            raise RuntimeError(f"{SOURCE_CONTRACT_MARKER} token on line {line_number} must be key=value")
+        raw_key, value = token.split("=", 1)
+        key = normalize_source_contract_key(raw_key)
+        if key not in SOURCE_CONTRACT_SUPPORTED_FIELDS:
+            raise RuntimeError(f"{SOURCE_CONTRACT_MARKER} has unsupported field {key!r} on line {line_number}")
+        parsed[key] = value
+    return normalize_source_contract(
+        parsed,
+        line_number=line_number,
+        label=SOURCE_CONTRACT_MARKER,
+        source_path=source_path,
+    )
+
+
+def tokenize_source_contract_forms(source_text: str) -> list[tuple[str, object, int]]:
+    tokens: list[tuple[str, object, int]] = []
+    index = 0
+    line_number = 1
+    while index < len(source_text):
+        char = source_text[index]
+        if char == "\n":
+            line_number += 1
+            index += 1
+            continue
+        if char.isspace():
+            index += 1
+            continue
+        if source_text.startswith("#|", index):
+            depth = 1
+            index += 2
+            while index < len(source_text) and depth > 0:
+                if source_text.startswith("#|", index):
+                    depth += 1
+                    index += 2
+                    continue
+                if source_text.startswith("|#", index):
+                    depth -= 1
+                    index += 2
+                    continue
+                if source_text[index] == "\n":
+                    line_number += 1
+                index += 1
+            if depth > 0:
+                raise SourceContractFormError(f"{SOURCE_CONTRACT_FORM} block comment is unterminated")
+            continue
+        if char == ";":
+            while index < len(source_text) and source_text[index] != "\n":
+                index += 1
+            continue
+        if char in "()":
+            tokens.append((char, char, line_number))
+            index += 1
+            continue
+        if char == '"':
+            token_line = line_number
+            index += 1
+            value_parts: list[str] = []
+            while index < len(source_text):
+                char = source_text[index]
+                if char == "\n":
+                    line_number += 1
+                if char == '"':
+                    index += 1
+                    break
+                if char == "\\" and index + 1 < len(source_text):
+                    escaped = source_text[index + 1]
+                    value_parts.append({"n": "\n", "t": "\t", "r": "\r"}.get(escaped, escaped))
+                    index += 2
+                    continue
+                value_parts.append(char)
+                index += 1
+            else:
+                raise SourceContractFormError(f"{SOURCE_CONTRACT_FORM} string on line {token_line} is unterminated")
+            tokens.append(("string", "".join(value_parts), token_line))
+            continue
+
+        token_line = line_number
+        start = index
+        while index < len(source_text):
+            char = source_text[index]
+            if char.isspace() or char in "();":
+                break
+            index += 1
+        tokens.append(("symbol", source_text[start:index], token_line))
+    return tokens
+
+
+def parse_source_contract_expr(
+    tokens: list[tuple[str, object, int]],
+    index: int,
+) -> tuple[object, int]:
+    if index >= len(tokens):
+        raise SourceContractFormError("unexpected end of source while parsing source contracts")
+    token_type, token_value, line_number = tokens[index]
+    if token_type != "(":
+        return {"kind": token_type, "value": token_value, "line": line_number}, index + 1
+
+    items: list[object] = []
+    index += 1
+    while index < len(tokens):
+        token_type = tokens[index][0]
+        if token_type == ")":
+            return {"kind": "list", "items": items, "line": line_number}, index + 1
+        item, index = parse_source_contract_expr(tokens, index)
+        items.append(item)
+    raise SourceContractFormError(f"{SOURCE_CONTRACT_FORM} form on line {line_number} is missing ')'")
+
+
+def atom_value(node: object) -> object:
+    if not isinstance(node, dict) or node.get("kind") == "list":
+        raise SourceContractFormError(f"{SOURCE_CONTRACT_FORM} fields must use atom values")
+    value = node.get("value")
+    if node.get("kind") == "symbol":
+        if value == "#t":
+            return True
+        if value == "#f":
+            return False
+    return value
+
+
+def parse_source_contract_form(
+    form: dict[str, object],
+    *,
+    source_path: Path,
+) -> dict[str, object]:
+    line_number = int(form["line"])
+    items = form.get("items")
+    if not isinstance(items, list) or len(items) < 2:
+        raise RuntimeError(f"{SOURCE_CONTRACT_FORM} on line {line_number} must declare fields")
+    parsed: dict[str, object] = {"line": line_number}
+    field_items = items[1:]
+
+    if all(isinstance(item, dict) and item.get("kind") == "list" for item in field_items):
+        for item in field_items:
+            pair = item.get("items") if isinstance(item, dict) else None
+            if not isinstance(pair, list) or len(pair) != 2:
+                raise RuntimeError(f"{SOURCE_CONTRACT_FORM} field on line {line_number} must be a two-item form")
+            key = normalize_source_contract_key(atom_value(pair[0]))
+            if key not in SOURCE_CONTRACT_SUPPORTED_FIELDS:
+                raise RuntimeError(f"{SOURCE_CONTRACT_FORM} has unsupported field {key!r} on line {line_number}")
+            if key in parsed:
+                raise RuntimeError(f"{SOURCE_CONTRACT_FORM} repeats field {key!r} on line {line_number}")
+            parsed[key] = atom_value(pair[1])
+    else:
+        if len(field_items) % 2 != 0:
+            raise RuntimeError(f"{SOURCE_CONTRACT_FORM} on line {line_number} must use key/value field pairs")
+        for key_node, value_node in zip(field_items[::2], field_items[1::2]):
+            key = normalize_source_contract_key(atom_value(key_node))
+            if key not in SOURCE_CONTRACT_SUPPORTED_FIELDS:
+                raise RuntimeError(f"{SOURCE_CONTRACT_FORM} has unsupported field {key!r} on line {line_number}")
+            if key in parsed:
+                raise RuntimeError(f"{SOURCE_CONTRACT_FORM} repeats field {key!r} on line {line_number}")
+            parsed[key] = atom_value(value_node)
+
+    return normalize_source_contract(
+        parsed,
+        line_number=line_number,
+        label=SOURCE_CONTRACT_FORM,
+        source_path=source_path,
+    )
+
+
+def parse_ulg_source_contract_forms(source_text: str, source_path: Path) -> list[dict[str, object]]:
+    tokens = tokenize_source_contract_forms(source_text)
+    contracts: list[dict[str, object]] = []
+    index = 0
+    while index < len(tokens):
+        form, index = parse_source_contract_expr(tokens, index)
+        if not isinstance(form, dict) or form.get("kind") != "list":
+            continue
+        items = form.get("items")
+        if not isinstance(items, list) or not items:
+            continue
+        head = items[0]
+        if isinstance(head, dict) and head.get("kind") == "symbol" and head.get("value") == SOURCE_CONTRACT_FORM:
+            contracts.append(parse_source_contract_form(form, source_path=source_path))
+    return contracts
 
 
 def parse_ulg_source_contracts(source_path: Path | None) -> list[dict[str, object]]:
     if source_path is None or source_path.suffix == ".wasm":
         return []
     contracts: list[dict[str, object]] = []
-    for line_number, line in enumerate(source_path.read_text(encoding="utf-8").splitlines(), start=1):
+    source_text = source_path.read_text(encoding="utf-8")
+    for line_number, line in enumerate(source_text.splitlines(), start=1):
         stripped = line.strip()
         if not stripped.startswith(";;") or SOURCE_CONTRACT_MARKER not in stripped:
             continue
-        raw_fields = stripped.split(SOURCE_CONTRACT_MARKER, 1)[1].strip()
-        parsed: dict[str, object] = {"line": line_number}
-        for token in shlex.split(raw_fields):
-            if "=" not in token:
-                raise RuntimeError(f"{SOURCE_CONTRACT_MARKER} token on line {line_number} must be key=value")
-            key, value = token.split("=", 1)
-            if key not in SOURCE_CONTRACT_SUPPORTED_FIELDS:
-                raise RuntimeError(f"{SOURCE_CONTRACT_MARKER} has unsupported field {key!r} on line {line_number}")
-            parsed[key] = value
-        missing = sorted(SOURCE_CONTRACT_REQUIRED_FIELDS - set(parsed))
-        if missing:
-            names = ", ".join(missing)
-            raise RuntimeError(f"{SOURCE_CONTRACT_MARKER} on line {line_number} is missing: {names}")
-        parsed["scientificValidation"] = parse_source_contract_bool(
-            str(parsed["scientificValidation"]),
-            "scientificValidation",
-            line_number,
-        )
-        parsed["fullPhysicsValidation"] = parse_source_contract_bool(
-            str(parsed["fullPhysicsValidation"]),
-            "fullPhysicsValidation",
-            line_number,
-        )
-        if parsed["scientificValidation"] is not False or parsed["fullPhysicsValidation"] is not False:
-            raise RuntimeError(f"{SOURCE_CONTRACT_MARKER} on line {line_number} overstates validation")
-        metadata_path = parsed.get("metadataPath")
-        if metadata_path is not None:
-            metadata_relative_path = Path(str(metadata_path))
-            if metadata_relative_path.is_absolute() or ".." in metadata_relative_path.parts:
-                raise RuntimeError(
-                    f"{SOURCE_CONTRACT_MARKER} metadataPath on line {line_number} must be source-relative"
-                )
-            if not (source_path.parent / metadata_relative_path).exists():
-                raise RuntimeError(
-                    f"{SOURCE_CONTRACT_MARKER} metadataPath on line {line_number} does not exist: "
-                    f"{metadata_relative_path.as_posix()}"
-                )
-            parsed["metadataPath"] = metadata_relative_path.as_posix()
-        contracts.append(parsed)
+        contracts.append(parse_source_contract_marker(stripped, line_number, source_path))
+    contracts.extend(parse_ulg_source_contract_forms(source_text, source_path))
     return contracts
 
 
