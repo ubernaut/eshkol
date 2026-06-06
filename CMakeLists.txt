@@ -3609,6 +3609,20 @@ if(ESHKOL_BUILD_TESTS AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/toolchain/ul
     endif()
 endif()
 
+if(ESHKOL_BUILD_TESTS AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/toolchain/ulg_magnetar_closure_fixture_test.py")
+    find_program(ESHKOL_PYTHON3_EXECUTABLE NAMES python3 python)
+    if(ESHKOL_PYTHON3_EXECUTABLE)
+        add_test(
+            NAME ulg_magnetar_closure_fixture_test
+            COMMAND "${ESHKOL_PYTHON3_EXECUTABLE}"
+                    "${CMAKE_CURRENT_SOURCE_DIR}/tests/toolchain/ulg_magnetar_closure_fixture_test.py"
+                    "--repo-root" "${CMAKE_CURRENT_SOURCE_DIR}"
+                    "--eshkol-run" "$<TARGET_FILE:eshkol-run>"
+                    "--schema" "${CMAKE_CURRENT_SOURCE_DIR}/schemas/ulg/closure_artifact.schema.json"
+        )
+    endif()
+endif()
+
 if(ESHKOL_BUILD_TESTS AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/toolchain/eshkol_host_imports_smoke_test.js")
     find_program(ESHKOL_NODE_EXECUTABLE NAMES node)
     if(ESHKOL_NODE_EXECUTABLE)
