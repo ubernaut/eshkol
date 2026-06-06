@@ -156,6 +156,15 @@ def main(argv: list[str]) -> int:
             return fail("artifact target is not wasm32-unknown-unknown")
         if artifact["execution"]["serviceWorkerSafe"] is not True:
             return fail("artifact is not marked service-worker safe")
+        if artifact["execution"].get("hasStartSection") is not False:
+            return fail("hello artifact unexpectedly has a WASM start section")
+        if artifact["execution"].get("startFunctionIndex") is not None:
+            return fail("hello artifact startFunctionIndex is not null")
+        if artifact["execution"].get("entryExport") != "main":
+            return fail("hello artifact entryExport is not main")
+        entry_signature = artifact["execution"].get("entrySignature")
+        if entry_signature != {"parameters": ["i32", "i32"], "results": ["i32"]}:
+            return fail(f"hello entry signature was not emitted: {entry_signature}")
         if artifact["validity"]["requiresJit"] is not False:
             return fail("artifact unexpectedly requires JIT")
         if artifact["validity"]["requiresDynamicCode"] is not False:
@@ -171,6 +180,42 @@ def main(argv: list[str]) -> int:
             return fail("imports field is not a list")
         if not isinstance(artifact["execution"]["exports"], list):
             return fail("exports field is not a list")
+        if artifact["execution"]["wasmMetadata"]["hasStartSection"] is not False:
+            return fail("wasmMetadata does not preserve no-start-section status")
+        if artifact["execution"]["wasmMetadata"]["functionCount"] <= 0:
+            return fail("wasmMetadata functionCount was not emitted")
+        runtime_import = next(
+            (
+                item
+                for item in artifact["execution"]["imports"]
+                if item["name"] == "eshkol_runtime_init"
+            ),
+            None,
+        )
+        if not runtime_import:
+            return fail("eshkol_runtime_init import was not emitted")
+        if runtime_import.get("signature") != {"parameters": [], "results": ["i32"]}:
+            return fail(f"eshkol_runtime_init signature was not emitted: {runtime_import.get('signature')}")
+        memory_import = next(
+            (
+                item
+                for item in artifact["execution"]["imports"]
+                if item["name"] == "__linear_memory"
+            ),
+            None,
+        )
+        if not memory_import or memory_import.get("limits", {}).get("minimum") != 1:
+            return fail("memory import limits were not emitted")
+        main_export = next(
+            (
+                item
+                for item in artifact["execution"]["exports"]
+                if item["name"] == "main"
+            ),
+            None,
+        )
+        if main_export is None or main_export.get("signature") != entry_signature:
+            return fail("main export signature was not emitted")
 
         parse_only_artifact = temp_root / "hello.parse-only.ulg.json"
         parse_only = run(

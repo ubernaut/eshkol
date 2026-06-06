@@ -2027,6 +2027,19 @@ if(ESHKOL_BUILD_TESTS AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/toolchain/ul
     endif()
 endif()
 
+if(ESHKOL_BUILD_TESTS AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/toolchain/eshkol_host_imports_smoke_test.js")
+    find_program(ESHKOL_NODE_EXECUTABLE NAMES node)
+    if(ESHKOL_NODE_EXECUTABLE)
+        add_test(
+            NAME eshkol_host_imports_smoke_test
+            COMMAND "${ESHKOL_NODE_EXECUTABLE}"
+                    "${CMAKE_CURRENT_SOURCE_DIR}/tests/toolchain/eshkol_host_imports_smoke_test.js"
+                    "--repo-root" "${CMAKE_CURRENT_SOURCE_DIR}"
+                    "--eshkol-run" "$<TARGET_FILE:eshkol-run>"
+        )
+    endif()
+endif()
+
 if(NOT WIN32 AND ESHKOL_BUILD_TESTS AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/toolchain/freestanding_object_smoke_test.cpp")
     get_filename_component(ESHKOL_LLVM_BIN_DIR "${LLVM_CONFIG_EXECUTABLE}" DIRECTORY)
     find_program(ESHKOL_LLVM_DIS_EXECUTABLE

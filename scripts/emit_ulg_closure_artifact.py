@@ -27,6 +27,15 @@ WASM_KIND_NAMES = {
     2: "memory",
     3: "global",
 }
+WASM_VALUE_TYPE_NAMES = {
+    0x7F: "i32",
+    0x7E: "i64",
+    0x7D: "f32",
+    0x7C: "f64",
+    0x7B: "v128",
+    0x70: "funcref",
+    0x6F: "externref",
+}
 NO_DYNAMIC_CODE_FLAGS = ("requiresJit", "requiresEval", "requiresDynamicCode")
 SUPPORTED_METADATA_FIELDS = {
     "closureKind",
@@ -69,37 +78,94 @@ def read_wasm_string(data: bytes, offset: int) -> tuple[str, int]:
         raise WasmFormatError("WASM name is not valid UTF-8") from exc
 
 
-def skip_import_type(data: bytes, offset: int, kind: int) -> int:
-    if kind == 0:
-        _, offset = read_uleb128(data, offset)
-        return offset
-    if kind == 1:
+def wasm_value_type_name(raw_type: int) -> str:
+    return WASM_VALUE_TYPE_NAMES.get(raw_type, f"type-0x{raw_type:02x}")
+
+
+def parse_limits(data: bytes, offset: int) -> tuple[dict[str, object], int]:
+    flags, offset = read_uleb128(data, offset)
+    minimum, offset = read_uleb128(data, offset)
+    limits: dict[str, object] = {
+        "minimum": minimum,
+        "hasMaximum": bool(flags & 1),
+    }
+    if flags & 1:
+        maximum, offset = read_uleb128(data, offset)
+        limits["maximum"] = maximum
+    return limits, offset
+
+
+def parse_type_section(data: bytes, offset: int) -> tuple[list[dict[str, object]], int]:
+    count, offset = read_uleb128(data, offset)
+    types: list[dict[str, object]] = []
+    for _ in range(count):
+        form = data[offset]
         offset += 1
-        flags, offset = read_uleb128(data, offset)
-        _, offset = read_uleb128(data, offset)
-        if flags & 1:
-            _, offset = read_uleb128(data, offset)
-        return offset
+        if form != 0x60:
+            raise WasmFormatError(f"unsupported WASM function type form 0x{form:02x}")
+        param_count, offset = read_uleb128(data, offset)
+        parameters = []
+        for _ in range(param_count):
+            parameters.append(wasm_value_type_name(data[offset]))
+            offset += 1
+        result_count, offset = read_uleb128(data, offset)
+        results = []
+        for _ in range(result_count):
+            results.append(wasm_value_type_name(data[offset]))
+            offset += 1
+        types.append({"parameters": parameters, "results": results})
+    return types, offset
+
+
+def signature_for_type(types: list[dict[str, object]], type_index: int) -> dict[str, object] | None:
+    if type_index < 0 or type_index >= len(types):
+        return None
+    return dict(types[type_index])
+
+
+def parse_import_type(
+    data: bytes,
+    offset: int,
+    kind: int,
+    types: list[dict[str, object]],
+) -> tuple[dict[str, object], int]:
+    if kind == 0:
+        type_index, offset = read_uleb128(data, offset)
+        metadata: dict[str, object] = {"typeIndex": type_index}
+        signature = signature_for_type(types, type_index)
+        if signature is not None:
+            metadata["signature"] = signature
+        return metadata, offset
+    if kind == 1:
+        element_type = wasm_value_type_name(data[offset])
+        offset += 1
+        limits, offset = parse_limits(data, offset)
+        return {"elementType": element_type, "limits": limits}, offset
     if kind == 2:
-        flags, offset = read_uleb128(data, offset)
-        _, offset = read_uleb128(data, offset)
-        if flags & 1:
-            _, offset = read_uleb128(data, offset)
-        return offset
+        limits, offset = parse_limits(data, offset)
+        return {"limits": limits}, offset
     if kind == 3:
-        return offset + 2
+        value_type = wasm_value_type_name(data[offset])
+        offset += 1
+        mutable = data[offset] == 1
+        offset += 1
+        return {"valueType": value_type, "mutable": mutable}, offset
     raise WasmFormatError(f"unknown WASM import kind {kind}")
 
 
-def parse_wasm_surface(wasm_path: Path) -> tuple[list[dict[str, object]], list[dict[str, object]]]:
+def parse_wasm_surface(wasm_path: Path) -> tuple[list[dict[str, object]], list[dict[str, object]], dict[str, object]]:
     data = wasm_path.read_bytes()
     if data[:4] != b"\x00asm":
         raise WasmFormatError(f"{wasm_path} does not have a WASM magic header")
     if len(data) < 8 or int.from_bytes(data[4:8], "little") != 1:
         raise WasmFormatError(f"{wasm_path} has an unsupported WASM version")
 
+    types: list[dict[str, object]] = []
     imports: list[dict[str, object]] = []
     exports: list[dict[str, object]] = []
+    function_type_indices: dict[int, int] = {}
+    function_index = 0
+    start_function_index: int | None = None
     offset = 8
 
     while offset < len(data):
@@ -110,7 +176,9 @@ def parse_wasm_surface(wasm_path: Path) -> tuple[list[dict[str, object]], list[d
         if section_end > len(data):
             raise WasmFormatError("WASM section extends past end of file")
 
-        if section_id == 2:
+        if section_id == 1:
+            types, offset = parse_type_section(data, offset)
+        elif section_id == 2:
             count, offset = read_uleb128(data, offset)
             for _ in range(count):
                 module_name, offset = read_wasm_string(data, offset)
@@ -119,14 +187,24 @@ def parse_wasm_surface(wasm_path: Path) -> tuple[list[dict[str, object]], list[d
                     raise WasmFormatError("unexpected end of WASM import entry")
                 kind = data[offset]
                 offset += 1
-                offset = skip_import_type(data, offset, kind)
-                imports.append(
-                    {
-                        "module": module_name,
-                        "name": field_name,
-                        "kind": WASM_KIND_NAMES.get(kind, f"kind-{kind}"),
-                    }
-                )
+                type_metadata, offset = parse_import_type(data, offset, kind, types)
+                import_entry: dict[str, object] = {
+                    "module": module_name,
+                    "name": field_name,
+                    "kind": WASM_KIND_NAMES.get(kind, f"kind-{kind}"),
+                }
+                import_entry.update(type_metadata)
+                if kind == 0:
+                    function_type_indices[function_index] = int(type_metadata["typeIndex"])
+                    import_entry["functionIndex"] = function_index
+                    function_index += 1
+                imports.append(import_entry)
+        elif section_id == 3:
+            count, offset = read_uleb128(data, offset)
+            for _ in range(count):
+                type_index, offset = read_uleb128(data, offset)
+                function_type_indices[function_index] = type_index
+                function_index += 1
         elif section_id == 7:
             count, offset = read_uleb128(data, offset)
             for _ in range(count):
@@ -136,17 +214,30 @@ def parse_wasm_surface(wasm_path: Path) -> tuple[list[dict[str, object]], list[d
                 kind = data[offset]
                 offset += 1
                 index, offset = read_uleb128(data, offset)
-                exports.append(
-                    {
-                        "name": name,
-                        "kind": WASM_KIND_NAMES.get(kind, f"kind-{kind}"),
-                        "index": index,
-                    }
-                )
+                export_entry: dict[str, object] = {
+                    "name": name,
+                    "kind": WASM_KIND_NAMES.get(kind, f"kind-{kind}"),
+                    "index": index,
+                }
+                if kind == 0 and index in function_type_indices:
+                    type_index = function_type_indices[index]
+                    export_entry["typeIndex"] = type_index
+                    signature = signature_for_type(types, type_index)
+                    if signature is not None:
+                        export_entry["signature"] = signature
+                exports.append(export_entry)
+        elif section_id == 8:
+            start_function_index, offset = read_uleb128(data, offset)
 
         offset = section_end
 
-    return imports, exports
+    metadata: dict[str, object] = {
+        "types": types,
+        "functionCount": function_index,
+        "hasStartSection": start_function_index is not None,
+        "startFunctionIndex": start_function_index,
+    }
+    return imports, exports, metadata
 
 
 def sha256_file(path: Path) -> str:
@@ -317,7 +408,7 @@ def build_artifact(
 ) -> dict[str, object]:
     wasm_hash = sha256_file(wasm_path)
     wasm_size = wasm_path.stat().st_size
-    imports, exports = parse_wasm_surface(wasm_path)
+    imports, exports, wasm_metadata = parse_wasm_surface(wasm_path)
     export_names = {str(item["name"]) for item in exports}
     missing_exports = [name for name in required_exports if name not in export_names]
     if missing_exports:
@@ -338,6 +429,14 @@ def build_artifact(
     resolved_closure_id = closure_id or f"eshkol:{method_hash[:16]}"
     module_url = relative_url(wasm_path, artifact_path.parent)
     entry_export = choose_entry_export(exports)
+    entry_signature = next(
+        (
+            item.get("signature")
+            for item in exports
+            if item.get("name") == entry_export and item.get("kind") == "function"
+        ),
+        None,
+    )
 
     artifact: dict[str, object] = {
         "abiVersion": ABI_VERSION,
@@ -361,11 +460,15 @@ def build_artifact(
             "serviceWorkerSafe": True,
             "instantiate": "WebAssembly.instantiate",
             "entryExport": entry_export,
+            "entrySignature": entry_signature,
+            "hasStartSection": wasm_metadata["hasStartSection"],
+            "startFunctionIndex": wasm_metadata["startFunctionIndex"],
             "module": {
                 "url": module_url,
                 "sha256": f"sha256:{wasm_hash}",
                 "byteLength": wasm_size,
             },
+            "wasmMetadata": wasm_metadata,
             "imports": imports,
             "exports": exports,
         },
