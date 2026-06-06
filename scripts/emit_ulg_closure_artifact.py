@@ -49,6 +49,8 @@ SUPPORTED_METADATA_FIELDS = {
 }
 SOURCE_CONTRACT_MARKER = "@define-ulg-closure"
 SOURCE_CONTRACT_FORM = "define-ulg-closure"
+PRODUCTION_HANDLER_BOUNDARY_SCHEMA = "eshkol.ulg.production-handler-boundary.v0"
+PRODUCTION_HANDLER_DISPATCH_SCHEMA = "peercompute.ulg.dispatch-service-handler-context.v0"
 SOURCE_CONTRACT_REQUIRED_FIELDS = {
     "schema",
     "closureKind",
@@ -568,6 +570,89 @@ def require_source_contract_value(
         )
 
 
+def require_production_handler_boundary_value(
+    boundary: dict[str, object],
+    field_name: str,
+    expected: object,
+) -> None:
+    if boundary.get(field_name) != expected:
+        raise RuntimeError(
+            f"productionHandlerBoundary.{field_name} must be {expected!r}; "
+            f"got {boundary.get(field_name)!r}"
+        )
+
+
+def validate_production_handler_boundary(artifact: dict[str, object]) -> None:
+    descriptor_binding = get_nested_mapping(
+        artifact,
+        ("validation", "closureDescriptor", "descriptorBinding"),
+    )
+    boundary = get_nested_mapping(descriptor_binding, ("productionHandlerBoundary",))
+    if not boundary:
+        return
+
+    execution = get_nested_mapping(artifact, ("execution",))
+    validity = get_nested_mapping(artifact, ("validity",))
+    runtime_contract = get_nested_mapping(descriptor_binding, ("closureTensorRuntimeContract",))
+
+    require_production_handler_boundary_value(boundary, "schema", PRODUCTION_HANDLER_BOUNDARY_SCHEMA)
+    require_production_handler_boundary_value(boundary, "dispatchSchema", PRODUCTION_HANDLER_DISPATCH_SCHEMA)
+    require_production_handler_boundary_value(boundary, "status", "declared-not-executed")
+    require_production_handler_boundary_value(boundary, "handlerReady", False)
+    require_production_handler_boundary_value(boundary, "runtimeExecution", False)
+    require_production_handler_boundary_value(boundary, "derivativeStatus", "declared-not-computed")
+    require_production_handler_boundary_value(boundary, "scientificValidation", False)
+    require_production_handler_boundary_value(boundary, "fullPhysicsValidation", False)
+    require_production_handler_boundary_value(boundary, "fullFidelityMagnetarSimulation", False)
+    require_production_handler_boundary_value(boundary, "entryExport", execution.get("entryExport"))
+    require_production_handler_boundary_value(boundary, "runtimeAbi", runtime_contract.get("runtimeAbi"))
+    require_production_handler_boundary_value(
+        boundary,
+        "tensorMemoryModel",
+        runtime_contract.get("tensorMemoryModel"),
+    )
+    require_production_handler_boundary_value(
+        boundary,
+        "inputTensorIds",
+        runtime_contract.get("inputTensorIds"),
+    )
+    require_production_handler_boundary_value(
+        boundary,
+        "outputTensorIds",
+        runtime_contract.get("outputTensorIds"),
+    )
+
+    allowed_claims = boundary.get("allowedExecutionClaims")
+    if allowed_claims != ["metadata-and-smoke-output-only"]:
+        raise RuntimeError(
+            "productionHandlerBoundary.allowedExecutionClaims must be "
+            "['metadata-and-smoke-output-only']"
+        )
+    if runtime_contract.get("executionClaim") not in allowed_claims:
+        raise RuntimeError("productionHandlerBoundary.allowedExecutionClaims excludes runtime executionClaim")
+
+    blockers = boundary.get("blockers")
+    required_blockers = {
+        "production-magnetar-handler-not-implemented",
+        "wasm-tensor-memory-binding-not-executed",
+        "full-physics-validation-not-run",
+    }
+    if not isinstance(blockers, list) or not required_blockers.issubset(set(blockers)):
+        raise RuntimeError(
+            "productionHandlerBoundary.blockers must include production handler, "
+            "WASM tensor binding, and full-physics validation blockers"
+        )
+
+    module_ref = get_nested_mapping(boundary, ("moduleRef",))
+    require_production_handler_boundary_value(module_ref, "source", "artifact.execution.module")
+    require_production_handler_boundary_value(module_ref, "contentAddressing", "required")
+    require_production_handler_boundary_value(module_ref, "sha256Field", "artifact.execution.module.sha256")
+
+    host_imports = get_nested_mapping(boundary, ("hostImports",))
+    require_production_handler_boundary_value(host_imports, "required", validity.get("requiresHostImports"))
+    require_production_handler_boundary_value(host_imports, "factory", "createEshkolHostImportObject")
+
+
 def validate_source_contracts(source_contracts: list[dict[str, object]], artifact: dict[str, object]) -> None:
     if not source_contracts:
         return
@@ -884,6 +969,7 @@ def build_artifact(
         derivatives=derivatives,
     )
     validate_source_contracts(source_contracts, artifact)
+    validate_production_handler_boundary(artifact)
     return artifact
 
 

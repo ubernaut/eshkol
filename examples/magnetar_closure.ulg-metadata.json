@@ -362,6 +362,48 @@
           "status": "descriptor-bound-not-executed",
           "scientificValidation": false
         },
+        "productionHandlerBoundary": {
+          "schema": "eshkol.ulg.production-handler-boundary.v0",
+          "handlerId": "eshkol:magnetar-closure:main:v0",
+          "handlerKind": "wasm-export-tensor-closure",
+          "dispatchSchema": "peercompute.ulg.dispatch-service-handler-context.v0",
+          "status": "declared-not-executed",
+          "handlerReady": false,
+          "runtimeExecution": false,
+          "entryExport": "main",
+          "runtimeAbi": "wasm32-unknown-unknown:eshkol-host-imports-smoke-v0",
+          "tensorMemoryModel": "host-managed-linear-f64",
+          "inputTensorIds": [
+            "magnetar-state-vector",
+            "closure-control-vector"
+          ],
+          "outputTensorIds": [
+            "magnetar-closure-update",
+            "closure-residual"
+          ],
+          "moduleRef": {
+            "source": "artifact.execution.module",
+            "contentAddressing": "required",
+            "sha256Field": "artifact.execution.module.sha256"
+          },
+          "hostImports": {
+            "source": "bundle.hostImports",
+            "required": true,
+            "factory": "createEshkolHostImportObject"
+          },
+          "allowedExecutionClaims": [
+            "metadata-and-smoke-output-only"
+          ],
+          "blockers": [
+            "production-magnetar-handler-not-implemented",
+            "wasm-tensor-memory-binding-not-executed",
+            "full-physics-validation-not-run"
+          ],
+          "derivativeStatus": "declared-not-computed",
+          "scientificValidation": false,
+          "fullPhysicsValidation": false,
+          "fullFidelityMagnetarSimulation": false
+        },
         "closureTensorRuntimeContract": {
           "schema": "eshkol.ulg.magnetar-closure-tensor-runtime-contract.v0",
           "contractId": "eshkol:magnetar-closure-tensor-runtime-contract:v0",

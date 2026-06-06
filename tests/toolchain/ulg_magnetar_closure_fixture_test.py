@@ -343,6 +343,59 @@ def validate_artifact(artifact: dict[str, object], source_path: Path) -> str | N
         return "magnetar product topology binding overstates execution"
     if product_binding.get("scientificValidation") is not False:
         return "magnetar product topology binding overstates scientific validation"
+    production_boundary = descriptor_binding.get("productionHandlerBoundary", {})
+    if production_boundary.get("schema") != "eshkol.ulg.production-handler-boundary.v0":
+        return "magnetar production handler boundary schema is wrong"
+    if production_boundary.get("handlerKind") != "wasm-export-tensor-closure":
+        return "magnetar production handler boundary kind is wrong"
+    if production_boundary.get("dispatchSchema") != "peercompute.ulg.dispatch-service-handler-context.v0":
+        return "magnetar production handler boundary dispatch schema is wrong"
+    if production_boundary.get("status") != "declared-not-executed":
+        return "magnetar production handler boundary overstates status"
+    if production_boundary.get("handlerReady") is not False:
+        return "magnetar production handler boundary overstates handler readiness"
+    if production_boundary.get("runtimeExecution") is not False:
+        return "magnetar production handler boundary overstates runtime execution"
+    if production_boundary.get("entryExport") != "main":
+        return "magnetar production handler boundary entry export is wrong"
+    if production_boundary.get("runtimeAbi") != "wasm32-unknown-unknown:eshkol-host-imports-smoke-v0":
+        return "magnetar production handler boundary runtime ABI is wrong"
+    if production_boundary.get("tensorMemoryModel") != "host-managed-linear-f64":
+        return "magnetar production handler boundary memory model is wrong"
+    if production_boundary.get("inputTensorIds") != ["magnetar-state-vector", "closure-control-vector"]:
+        return "magnetar production handler boundary input ids are wrong"
+    if production_boundary.get("outputTensorIds") != ["magnetar-closure-update", "closure-residual"]:
+        return "magnetar production handler boundary output ids are wrong"
+    module_ref = production_boundary.get("moduleRef", {})
+    if module_ref.get("source") != "artifact.execution.module":
+        return "magnetar production handler boundary module source is wrong"
+    if module_ref.get("contentAddressing") != "required":
+        return "magnetar production handler boundary did not require content addressing"
+    if module_ref.get("sha256Field") != "artifact.execution.module.sha256":
+        return "magnetar production handler boundary module hash field is wrong"
+    host_imports = production_boundary.get("hostImports", {})
+    if host_imports.get("required") is not True:
+        return "magnetar production handler boundary lost host import requirement"
+    if host_imports.get("factory") != "createEshkolHostImportObject":
+        return "magnetar production handler boundary host import factory is wrong"
+    if production_boundary.get("allowedExecutionClaims") != ["metadata-and-smoke-output-only"]:
+        return "magnetar production handler boundary execution claim allowlist is wrong"
+    production_blockers = set(production_boundary.get("blockers", []))
+    required_production_blockers = {
+        "production-magnetar-handler-not-implemented",
+        "wasm-tensor-memory-binding-not-executed",
+        "full-physics-validation-not-run",
+    }
+    if not required_production_blockers.issubset(production_blockers):
+        return "magnetar production handler boundary blockers are incomplete"
+    if production_boundary.get("derivativeStatus") != "declared-not-computed":
+        return "magnetar production handler boundary overstates derivative computation"
+    if production_boundary.get("scientificValidation") is not False:
+        return "magnetar production handler boundary overstates scientific validation"
+    if production_boundary.get("fullPhysicsValidation") is not False:
+        return "magnetar production handler boundary overstates full physics validation"
+    if production_boundary.get("fullFidelityMagnetarSimulation") is not False:
+        return "magnetar production handler boundary overstates full-fidelity simulation"
     tensor_runtime_contract = descriptor_binding.get("closureTensorRuntimeContract", {})
     if tensor_runtime_contract.get("schema") != "eshkol.ulg.magnetar-closure-tensor-runtime-contract.v0":
         return "magnetar tensor runtime contract schema is wrong"
@@ -572,6 +625,37 @@ def main(argv: list[str]) -> int:
         form_parser_error = validate_define_ulg_closure_form_parser(repo_root, Path(tmp), metadata)
         if form_parser_error:
             return fail(form_parser_error)
+
+        bad_handler_metadata = Path(tmp) / "bad_handler_boundary.ulg-metadata.json"
+        bad_handler_json = read_json(metadata)
+        bad_handler_json["validation"]["closureDescriptor"]["descriptorBinding"]["productionHandlerBoundary"][
+            "runtimeExecution"
+        ] = True
+        bad_handler_metadata.write_text(json.dumps(bad_handler_json), encoding="utf-8")
+        bad_handler_bundle_dir = Path(tmp) / "bad-handler-bundle"
+        bad_handler_result = run(
+            [
+                sys.executable,
+                str(helper),
+                str(source),
+                "--eshkol-run",
+                str(args.eshkol_run),
+                "--output-dir",
+                str(bad_handler_bundle_dir),
+                "--name",
+                "magnetar-closure",
+                "--metadata-json",
+                str(bad_handler_metadata),
+                "--require-export",
+                "main",
+                "--created-at",
+                FIXED_CREATED_AT,
+            ]
+        )
+        if bad_handler_result.returncode == 0:
+            return fail("magnetar production handler runtime overclaim was not rejected")
+        if "productionHandlerBoundary.runtimeExecution" not in bad_handler_result.stdout:
+            return fail("magnetar production handler overclaim rejection did not name runtimeExecution")
 
         bad_source = Path(tmp) / "bad_magnetar_closure.esk"
         bad_metadata = Path(tmp) / "magnetar_closure.ulg-metadata.json"
