@@ -134,6 +134,70 @@
     };
   }
 
+  function installRuntimeSmokeStubs(env, options, record) {
+    let nextAllocation = Number.isInteger(options.smokeAllocatorBase)
+      ? options.smokeAllocatorBase
+      : 262144;
+    const allocateBytes = (byteLength) => {
+      const requested = Math.max(Number(byteLength) || 16, 16);
+      const aligned = (nextAllocation + 7) & ~7;
+      nextAllocation = aligned + ((requested + 7) & ~7);
+      return aligned;
+    };
+    const stub = (name, result) => (...args) => {
+      record(name, args);
+      return result;
+    };
+
+    Object.assign(env, {
+      eshkol_is_bignum_tagged: stub("eshkol_is_bignum_tagged", 0),
+      eshkol_rational_to_double: stub("eshkol_rational_to_double", 0),
+      eshkol_bignum_to_double: stub("eshkol_bignum_to_double", 0),
+      eshkol_bignum_binary_tagged: stub("eshkol_bignum_binary_tagged", undefined),
+      eshkol_is_rational_tagged_ptr: stub("eshkol_is_rational_tagged_ptr", 0),
+      eshkol_rational_binary_tagged_ptr: stub("eshkol_rational_binary_tagged_ptr", undefined),
+      eshkol_bignum_from_overflow: stub("eshkol_bignum_from_overflow", 0),
+      arena_allocate: (...args) => {
+        record("arena_allocate", args);
+        return allocateBytes(args[1]);
+      },
+      arena_allocate_vector_with_header: (...args) => {
+        record("arena_allocate_vector_with_header", args);
+        return allocateBytes(args[1]);
+      },
+      eshkol_shapes_equal: stub("eshkol_shapes_equal", 1n),
+      arena_allocate_tensor_with_header: (...args) => {
+        record("arena_allocate_tensor_with_header", args);
+        return allocateBytes(64);
+      },
+      eshkol_broadcast_elementwise_f64: stub("eshkol_broadcast_elementwise_f64", 0n),
+      arena_allocate_ad_node_with_header: (...args) => {
+        record("arena_allocate_ad_node_with_header", args);
+        return allocateBytes(64);
+      },
+      arena_tape_add_node: (...args) => {
+        record("arena_tape_add_node", args);
+        return args[1] || allocateBytes(16);
+      },
+      eshkol_make_exception_with_header: (...args) => {
+        record("eshkol_make_exception_with_header", args);
+        return allocateBytes(32);
+      },
+      eshkol_raise: (...args) => {
+        record("eshkol_raise", args);
+        throw new Error("eshkol_raise called in runtime smoke stubs");
+      },
+      eshkol_intern_symbol_lookup: stub("eshkol_intern_symbol_lookup", 0),
+      arena_allocate_cons_with_header: (...args) => {
+        record("arena_allocate_cons_with_header", args);
+        return allocateBytes(16);
+      },
+      arena_tagged_cons_set_ptr: stub("arena_tagged_cons_set_ptr", undefined),
+      arena_tagged_cons_set_null: stub("arena_tagged_cons_set_null", undefined),
+      eshkol_lambda_registry_add: stub("eshkol_lambda_registry_add", undefined),
+    });
+  }
+
   function createEshkolHostImportObject(options = {}) {
     const memory = options.memory || new WebAssembly.Memory({
       initial: options.memoryInitialPages || 256,
@@ -178,6 +242,9 @@
         return writeChar(charCode);
       },
     };
+    if (options.runtimeSmokeStubs === true) {
+      installRuntimeSmokeStubs(env, options, record);
+    }
 
     return {
       env,

@@ -71,6 +71,55 @@ def compute_contract_hash(contract: dict[str, object]) -> str:
     return f"sha256:{hashlib.sha256(payload).hexdigest()}"
 
 
+def validate_entry_export_offset_probe(binding: dict[str, object]) -> str | None:
+    probe = binding.get("entryExportOffsetProbe", {})
+    if probe.get("schema") != "eshkol.ulg.tensor-entry-export-offset-probe.v0":
+        return "magnetar entry export offset probe schema is wrong"
+    if probe.get("status") != "abi-blocked":
+        return "magnetar entry export offset probe overstates status"
+    if probe.get("runtimeScope") != "deterministic-host-runtime-smoke-stubs":
+        return "magnetar entry export offset probe runtime scope is wrong"
+    if probe.get("entryExport") != "main":
+        return "magnetar entry export offset probe entry export is wrong"
+    signature = probe.get("entrySignature", {})
+    if signature.get("parameters") != ["i32", "i32"] or signature.get("results") != ["i32"]:
+        return "magnetar entry export offset probe signature is wrong"
+    host_options = probe.get("hostImportOptions", {})
+    if host_options.get("factory") != "createEshkolHostImportObject":
+        return "magnetar entry export offset probe host factory is wrong"
+    if host_options.get("runtimeSmokeStubs") is not True:
+        return "magnetar entry export offset probe did not require smoke stubs"
+    if host_options.get("stubScope") != "deterministic-instantiation-only":
+        return "magnetar entry export offset probe smoke stub scope is wrong"
+    expected_attempts = [
+        ("zero-runtime-entry-args", [0, 0]),
+        ("declared-input-byte-offsets", [131072, 131136]),
+    ]
+    attempts = probe.get("attemptedEntryArgs", [])
+    if len(attempts) != len(expected_attempts):
+        return "magnetar entry export offset probe attempt count is wrong"
+    for attempt, (label, args) in zip(attempts, expected_attempts):
+        if attempt.get("label") != label or attempt.get("args") != args:
+            return "magnetar entry export offset probe attempted args are wrong"
+        if attempt.get("expectedEntryResult") != 0:
+            return "magnetar entry export offset probe expected result is wrong"
+    if probe.get("observedStdoutInvariantAcrossArgs") is not True:
+        return "magnetar entry export offset probe stdout invariant was not recorded"
+    if probe.get("changedBytesInDeclaredTensorRange") != 0:
+        return "magnetar entry export offset probe changed tensor range"
+    if probe.get("outputTensorsProducedByEntryExport") is not False:
+        return "magnetar entry export offset probe overstates output production"
+    if probe.get("blocker") != (
+        "main-export-accepts-two-i32-runtime-args-but-does-not-read-or-write-host-managed-tensor-offsets"
+    ):
+        return "magnetar entry export offset probe blocker is wrong"
+    if probe.get("entryExportConsumesOffsets") is not False:
+        return "magnetar entry export offset probe overstates offset consumption"
+    if probe.get("scientificValidation") is not False or probe.get("fullPhysicsValidation") is not False:
+        return "magnetar entry export offset probe overstates physics validation"
+    return None
+
+
 def validate_linear_memory_binding(contract: dict[str, object]) -> str | None:
     binding = contract.get("linearMemoryBinding", {})
     if binding.get("schema") != "eshkol.ulg.tensor-linear-memory-binding.v0":
@@ -139,6 +188,9 @@ def validate_linear_memory_binding(contract: dict[str, object]) -> str | None:
             return f"magnetar linear memory ranges overlap: {previous[2]} and {current[2]}"
     if max(end for _, end, _ in occupied) - memory_import.get("baseOffset") != memory_import.get("totalByteLength"):
         return "magnetar linear memory total byte length is wrong"
+    probe_error = validate_entry_export_offset_probe(binding)
+    if probe_error:
+        return probe_error
     smoke_binding = binding.get("smokeBinding", {})
     if smoke_binding.get("status") != "host-layout-smoke-passed":
         return "magnetar linear memory smoke binding status is wrong"
@@ -191,6 +243,8 @@ def validate_artifact(artifact: dict[str, object], source_path: Path) -> str | N
         return "magnetar fixture is not service-worker safe"
     if execution.get("entryExport") != "main":
         return "magnetar fixture entryExport is not main"
+    if execution.get("entrySignature") != {"parameters": ["i32", "i32"], "results": ["i32"]}:
+        return "magnetar fixture entry signature is not the current smoke ABI"
 
     validity = artifact.get("validity", {})
     if validity.get("requiresDynamicCode") is not False:
@@ -481,6 +535,8 @@ def validate_artifact(artifact: dict[str, object], source_path: Path) -> str | N
         "production-magnetar-handler-not-implemented",
         "wasm-tensor-memory-binding-not-executed",
         "wasm-entry-export-does-not-consume-tensor-offsets",
+        "wasm-main-export-offset-args-leave-declared-tensor-range-unchanged",
+        "host-imports-require-runtime-smoke-stubs-for-magnetar-fixture",
         "full-physics-validation-not-run",
     }
     if not required_production_blockers.issubset(production_blockers):
@@ -794,6 +850,37 @@ def main(argv: list[str]) -> int:
             return fail("magnetar linear memory entry-consumption overclaim was not rejected")
         if "linearMemoryBinding.entryExportConsumesOffsets" not in bad_linear_result.stdout:
             return fail("magnetar linear memory overclaim rejection did not name entryExportConsumesOffsets")
+
+        bad_probe_metadata = Path(tmp) / "bad_entry_export_offset_probe.ulg-metadata.json"
+        bad_probe_json = read_json(metadata)
+        bad_probe_json["validation"]["closureDescriptor"]["descriptorBinding"]["closureTensorRuntimeContract"][
+            "linearMemoryBinding"
+        ]["entryExportOffsetProbe"]["entryExportConsumesOffsets"] = True
+        bad_probe_metadata.write_text(json.dumps(bad_probe_json), encoding="utf-8")
+        bad_probe_bundle_dir = Path(tmp) / "bad-probe-bundle"
+        bad_probe_result = run(
+            [
+                sys.executable,
+                str(helper),
+                str(source),
+                "--eshkol-run",
+                str(args.eshkol_run),
+                "--output-dir",
+                str(bad_probe_bundle_dir),
+                "--name",
+                "magnetar-closure",
+                "--metadata-json",
+                str(bad_probe_metadata),
+                "--require-export",
+                "main",
+                "--created-at",
+                FIXED_CREATED_AT,
+            ]
+        )
+        if bad_probe_result.returncode == 0:
+            return fail("magnetar entry export offset probe overclaim was not rejected")
+        if "entryExportOffsetProbe.entryExportConsumesOffsets" not in bad_probe_result.stdout:
+            return fail("magnetar entry export offset probe rejection did not name entryExportConsumesOffsets")
 
         bad_source = Path(tmp) / "bad_magnetar_closure.esk"
         bad_metadata = Path(tmp) / "magnetar_closure.ulg-metadata.json"

@@ -431,6 +431,8 @@
           "allOf": [
             { "contains": { "const": "wasm-tensor-memory-binding-not-executed" } },
             { "contains": { "const": "wasm-entry-export-does-not-consume-tensor-offsets" } },
+            { "contains": { "const": "wasm-main-export-offset-args-leave-declared-tensor-range-unchanged" } },
+            { "contains": { "const": "host-imports-require-runtime-smoke-stubs-for-magnetar-fixture" } },
             { "contains": { "const": "full-physics-validation-not-run" } }
           ]
         },
@@ -537,7 +539,7 @@
         },
         "linearMemoryBinding": { "$ref": "#/$defs/linearMemoryBinding" },
         "contractHash": {
-          "const": "sha256:e1b4c9e5c8f71aa1fbe57042ce5b38f87f826290b29dd8af04f321b643449c55"
+          "const": "sha256:4d16bf10f236832da92974cd341bb40a533cb2fe7c7ceab67ff8f6758645c95f"
         },
         "hashSource": { "const": "canonical-json-without-contractHash" },
         "runtimeStatus": { "const": "declared-not-executed" },
@@ -559,6 +561,7 @@
         "elementByteLength",
         "alignmentBytes",
         "tensors",
+        "entryExportOffsetProbe",
         "smokeBinding",
         "scientificValidation",
         "fullPhysicsValidation",
@@ -608,10 +611,92 @@
           "minItems": 4,
           "maxItems": 4
         },
+        "entryExportOffsetProbe": { "$ref": "#/$defs/entryExportOffsetProbe" },
         "smokeBinding": { "$ref": "#/$defs/linearMemorySmokeBinding" },
         "scientificValidation": { "const": false },
         "fullPhysicsValidation": { "const": false },
         "fullFidelityMagnetarSimulation": { "const": false }
+      }
+    },
+    "entryExportOffsetProbe": {
+      "type": "object",
+      "required": [
+        "schema",
+        "status",
+        "runtimeScope",
+        "entryExport",
+        "entrySignature",
+        "hostImportOptions",
+        "attemptedEntryArgs",
+        "observedStdoutInvariantAcrossArgs",
+        "changedBytesInDeclaredTensorRange",
+        "outputTensorsProducedByEntryExport",
+        "blocker",
+        "entryExportConsumesOffsets",
+        "scientificValidation",
+        "fullPhysicsValidation"
+      ],
+      "additionalProperties": true,
+      "properties": {
+        "schema": { "const": "eshkol.ulg.tensor-entry-export-offset-probe.v0" },
+        "status": { "const": "abi-blocked" },
+        "runtimeScope": { "const": "deterministic-host-runtime-smoke-stubs" },
+        "entryExport": { "const": "main" },
+        "entrySignature": {
+          "type": "object",
+          "required": ["parameters", "results"],
+          "additionalProperties": true,
+          "properties": {
+            "parameters": { "const": ["i32", "i32"] },
+            "results": { "const": ["i32"] }
+          }
+        },
+        "hostImportOptions": {
+          "type": "object",
+          "required": ["factory", "runtimeSmokeStubs", "stubScope"],
+          "additionalProperties": true,
+          "properties": {
+            "factory": { "const": "createEshkolHostImportObject" },
+            "runtimeSmokeStubs": { "const": true },
+            "stubScope": { "const": "deterministic-instantiation-only" }
+          }
+        },
+        "attemptedEntryArgs": {
+          "type": "array",
+          "prefixItems": [
+            {
+              "type": "object",
+              "required": ["label", "args", "expectedEntryResult"],
+              "additionalProperties": true,
+              "properties": {
+                "label": { "const": "zero-runtime-entry-args" },
+                "args": { "const": [0, 0] },
+                "expectedEntryResult": { "const": 0 }
+              }
+            },
+            {
+              "type": "object",
+              "required": ["label", "args", "expectedEntryResult"],
+              "additionalProperties": true,
+              "properties": {
+                "label": { "const": "declared-input-byte-offsets" },
+                "args": { "const": [131072, 131136] },
+                "expectedEntryResult": { "const": 0 }
+              }
+            }
+          ],
+          "minItems": 2,
+          "maxItems": 2
+        },
+        "observedStdoutInvariantAcrossArgs": { "const": true },
+        "changedBytesInDeclaredTensorRange": { "const": 0 },
+        "outputTensorsProducedByEntryExport": { "const": false },
+        "blocker": {
+          "const": "main-export-accepts-two-i32-runtime-args-but-does-not-read-or-write-host-managed-tensor-offsets"
+        },
+        "entryExportConsumesOffsets": { "const": false },
+        "scientificValidation": { "const": false },
+        "fullPhysicsValidation": { "const": false }
       }
     },
     "linearMemoryTensorRange": {
