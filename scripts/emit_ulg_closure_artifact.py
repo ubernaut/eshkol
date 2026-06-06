@@ -13,6 +13,7 @@ import datetime as dt
 import hashlib
 import json
 import os
+import shlex
 import shutil
 import subprocess
 import sys
@@ -45,6 +46,19 @@ SUPPORTED_METADATA_FIELDS = {
     "validation",
     "uncertainty",
     "derivatives",
+}
+SOURCE_CONTRACT_MARKER = "@define-ulg-closure"
+SOURCE_CONTRACT_REQUIRED_FIELDS = {
+    "schema",
+    "closureKind",
+    "entryExport",
+    "tensorRuntimeContract",
+    "scientificValidation",
+    "fullPhysicsValidation",
+}
+SOURCE_CONTRACT_SUPPORTED_FIELDS = SOURCE_CONTRACT_REQUIRED_FIELDS | {
+    "closureId",
+    "metadataPath",
 }
 
 
@@ -269,6 +283,52 @@ def display_path(path: Path) -> str:
         return path.as_posix()
 
 
+def parse_source_contract_bool(value: str, field_name: str, line_number: int) -> bool:
+    normalized = value.strip().lower()
+    if normalized == "true":
+        return True
+    if normalized == "false":
+        return False
+    raise RuntimeError(f"{SOURCE_CONTRACT_MARKER} {field_name} on line {line_number} must be true or false")
+
+
+def parse_ulg_source_contracts(source_path: Path | None) -> list[dict[str, object]]:
+    if source_path is None or source_path.suffix == ".wasm":
+        return []
+    contracts: list[dict[str, object]] = []
+    for line_number, line in enumerate(source_path.read_text(encoding="utf-8").splitlines(), start=1):
+        stripped = line.strip()
+        if not stripped.startswith(";;") or SOURCE_CONTRACT_MARKER not in stripped:
+            continue
+        raw_fields = stripped.split(SOURCE_CONTRACT_MARKER, 1)[1].strip()
+        parsed: dict[str, object] = {"line": line_number}
+        for token in shlex.split(raw_fields):
+            if "=" not in token:
+                raise RuntimeError(f"{SOURCE_CONTRACT_MARKER} token on line {line_number} must be key=value")
+            key, value = token.split("=", 1)
+            if key not in SOURCE_CONTRACT_SUPPORTED_FIELDS:
+                raise RuntimeError(f"{SOURCE_CONTRACT_MARKER} has unsupported field {key!r} on line {line_number}")
+            parsed[key] = value
+        missing = sorted(SOURCE_CONTRACT_REQUIRED_FIELDS - set(parsed))
+        if missing:
+            names = ", ".join(missing)
+            raise RuntimeError(f"{SOURCE_CONTRACT_MARKER} on line {line_number} is missing: {names}")
+        parsed["scientificValidation"] = parse_source_contract_bool(
+            str(parsed["scientificValidation"]),
+            "scientificValidation",
+            line_number,
+        )
+        parsed["fullPhysicsValidation"] = parse_source_contract_bool(
+            str(parsed["fullPhysicsValidation"]),
+            "fullPhysicsValidation",
+            line_number,
+        )
+        if parsed["scientificValidation"] is not False or parsed["fullPhysicsValidation"] is not False:
+            raise RuntimeError(f"{SOURCE_CONTRACT_MARKER} on line {line_number} overstates validation")
+        contracts.append(parsed)
+    return contracts
+
+
 def utc_now_string() -> str:
     return dt.datetime.now(dt.timezone.utc).isoformat().replace("+00:00", "Z")
 
@@ -441,6 +501,7 @@ def build_artifact(
         raise RuntimeError(f"WASM module is missing required export(s): {names}")
 
     source_hash = sha256_file(source_path) if source_path else None
+    source_contracts = parse_ulg_source_contracts(source_path)
     method_material = "|".join(
         [
             ABI_VERSION,
@@ -514,6 +575,7 @@ def build_artifact(
             "codeVersion": TOOL_VERSION,
             "createdAt": created_at,
             "compileCommand": compile_command,
+            "sourceContracts": source_contracts,
             "notes": [
                 "Generated from Eshkol AOT WASM output.",
                 "No JIT, eval, dynamic import, or network behavior is required by this artifact.",

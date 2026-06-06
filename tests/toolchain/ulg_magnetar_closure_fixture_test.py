@@ -395,6 +395,22 @@ def validate_artifact(artifact: dict[str, object]) -> str | None:
     provenance = artifact.get("provenance", {})
     if provenance.get("createdAt") != FIXED_CREATED_AT:
         return "magnetar fixture did not preserve fixed createdAt"
+    source_contracts = provenance.get("sourceContracts", [])
+    if len(source_contracts) != 1:
+        return "magnetar fixture source contract marker was not preserved"
+    source_contract = source_contracts[0]
+    if source_contract.get("schema") != "eshkol.ulg.define-ulg-closure-source.v0":
+        return "magnetar source contract schema is wrong"
+    if source_contract.get("closureKind") != "magnetar-closure-descriptor-fixture":
+        return "magnetar source contract closure kind is wrong"
+    if source_contract.get("entryExport") != "main":
+        return "magnetar source contract entry export is wrong"
+    if source_contract.get("tensorRuntimeContract") != "eshkol:magnetar-closure-tensor-runtime-contract:v0":
+        return "magnetar source contract tensor runtime contract id is wrong"
+    if source_contract.get("scientificValidation") is not False:
+        return "magnetar source contract overstates scientific validation"
+    if source_contract.get("fullPhysicsValidation") is not False:
+        return "magnetar source contract overstates full physics validation"
     return None
 
 

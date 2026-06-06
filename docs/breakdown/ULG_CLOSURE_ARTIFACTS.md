@@ -147,6 +147,15 @@ The metadata uses
 `scientificValidation = false`. Treat it as a contract seed for ULG/MoonLab
 descriptor import work, not as a validated magnetar physics result.
 
+The `.esk` source itself carries a non-executing
+`;; @define-ulg-closure ...` marker with schema
+`eshkol.ulg.define-ulg-closure-source.v0`. The artifact helper parses that
+source marker and records it under `provenance.sourceContracts[]`, which lets
+ULG/PeerCompute verify the source-level closure intent before a future
+language-level `define-ulg-closure` special form exists. The marker is
+provenance only; it does not change the compiled program and still requires
+`scientificValidation = false` plus `fullPhysicsValidation = false`.
+
 The metadata also carries non-scientific runtime-smoke output semantics for the
 current staged WASM: `entryExport = "main"`, `entryArgs = [0, 0]`,
 `expectedEntryResult = 0`,
@@ -215,7 +224,9 @@ That test validates the generated artifact against both
 `schemas/ulg/magnetar_closure_contract.schema.json`. The magnetar-specific
 schema checks the typed closure tensors, the tensor/runtime contract, the table
 input/output tensor shapes, runtime guard flags, and the absence of any
-full-fidelity or scientific validation claim.
+full-fidelity or scientific validation claim. The same test also verifies that
+the source-level `@define-ulg-closure` marker is preserved in artifact
+provenance without becoming a runtime/scientific validation claim.
 
 The browser host-import surface is covered by:
 
