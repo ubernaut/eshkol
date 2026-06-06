@@ -1499,9 +1499,17 @@ add_custom_target(stdlib ALL DEPENDS ${STDLIB_OUTPUT})
 # stdlib.o remains available for legacy/load-time fallback paths.
 install(FILES ${STDLIB_OUTPUT} ${STDLIB_BITCODE} DESTINATION ${CMAKE_INSTALL_LIBDIR}/eshkol)
 
-if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/schemas/ulg/closure_artifact.schema.json")
+set(ESHKOL_ULG_SCHEMA_FILES)
+foreach(ESHKOL_ULG_SCHEMA_FILE
+        "${CMAKE_CURRENT_SOURCE_DIR}/schemas/ulg/closure_artifact.schema.json"
+        "${CMAKE_CURRENT_SOURCE_DIR}/schemas/ulg/magnetar_closure_contract.schema.json")
+    if(EXISTS "${ESHKOL_ULG_SCHEMA_FILE}")
+        list(APPEND ESHKOL_ULG_SCHEMA_FILES "${ESHKOL_ULG_SCHEMA_FILE}")
+    endif()
+endforeach()
+if(ESHKOL_ULG_SCHEMA_FILES)
     install(
-        FILES "${CMAKE_CURRENT_SOURCE_DIR}/schemas/ulg/closure_artifact.schema.json"
+        FILES ${ESHKOL_ULG_SCHEMA_FILES}
         DESTINATION share/eshkol/schemas/ulg
     )
 endif()
@@ -2037,6 +2045,7 @@ if(ESHKOL_BUILD_TESTS AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/toolchain/ul
                     "--repo-root" "${CMAKE_CURRENT_SOURCE_DIR}"
                     "--eshkol-run" "$<TARGET_FILE:eshkol-run>"
                     "--schema" "${CMAKE_CURRENT_SOURCE_DIR}/schemas/ulg/closure_artifact.schema.json"
+                    "--contract-schema" "${CMAKE_CURRENT_SOURCE_DIR}/schemas/ulg/magnetar_closure_contract.schema.json"
         )
     endif()
 endif()

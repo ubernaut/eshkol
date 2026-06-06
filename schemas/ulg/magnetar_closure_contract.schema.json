@@ -1,0 +1,655 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://eshkol.local/schemas/ulg/magnetar_closure_contract.schema.json",
+  "title": "Eshkol ULG Magnetar Closure Tensor/Runtime Contract v0",
+  "type": "object",
+  "required": [
+    "closureKind",
+    "inputs",
+    "outputs",
+    "execution",
+    "validity",
+    "validation",
+    "uncertainty",
+    "derivatives"
+  ],
+  "additionalProperties": true,
+  "properties": {
+    "closureKind": { "const": "magnetar-closure-descriptor-fixture" },
+    "inputs": {
+      "type": "array",
+      "prefixItems": [
+        { "$ref": "#/$defs/magnetarStateVector" },
+        { "$ref": "#/$defs/closureControlVector" }
+      ],
+      "minItems": 2,
+      "maxItems": 2
+    },
+    "outputs": {
+      "type": "array",
+      "prefixItems": [
+        { "$ref": "#/$defs/magnetarClosureUpdate" },
+        { "$ref": "#/$defs/closureResidual" }
+      ],
+      "minItems": 2,
+      "maxItems": 2
+    },
+    "execution": {
+      "type": "object",
+      "required": ["entryExport", "serviceWorkerSafe", "hasStartSection"],
+      "additionalProperties": true,
+      "properties": {
+        "entryExport": { "const": "main" },
+        "serviceWorkerSafe": { "const": true },
+        "hasStartSection": { "const": false }
+      }
+    },
+    "validity": {
+      "type": "object",
+      "required": ["requiresDynamicCode"],
+      "additionalProperties": true,
+      "properties": {
+        "requiresDynamicCode": { "const": false }
+      }
+    },
+    "validation": {
+      "type": "object",
+      "required": ["status", "closureDescriptor"],
+      "additionalProperties": true,
+      "properties": {
+        "status": { "const": "descriptor-only" },
+        "closureDescriptor": { "$ref": "#/$defs/closureDescriptor" }
+      }
+    },
+    "uncertainty": {
+      "type": "object",
+      "required": ["model", "scientificConfidence", "contractConfidence"],
+      "additionalProperties": true,
+      "properties": {
+        "model": { "const": "descriptor-only" },
+        "scientificConfidence": { "const": 0.0 },
+        "contractConfidence": { "const": 1.0 }
+      }
+    },
+    "derivatives": {
+      "type": "array",
+      "prefixItems": [
+        {
+          "type": "object",
+          "required": ["of", "withRespectTo", "method", "order", "shape", "status"],
+          "additionalProperties": true,
+          "properties": {
+            "of": { "const": "magnetar-closure-update" },
+            "withRespectTo": { "const": "magnetar-state-vector" },
+            "method": { "const": "declared-contract-placeholder" },
+            "order": { "const": 1 },
+            "shape": { "const": [8, 8] },
+            "status": { "const": "declared-not-computed" }
+          }
+        }
+      ],
+      "minItems": 1,
+      "maxItems": 1
+    }
+  },
+  "$defs": {
+    "tensorBase": {
+      "type": "object",
+      "required": ["id", "kind", "dtype", "shape", "layout", "units"],
+      "additionalProperties": true,
+      "properties": {
+        "kind": { "const": "tensor" },
+        "dtype": { "const": "f64" },
+        "layout": { "const": "dense-row-major" }
+      }
+    },
+    "magnetarStateVector": {
+      "allOf": [
+        { "$ref": "#/$defs/tensorBase" },
+        {
+          "type": "object",
+          "required": ["components"],
+          "properties": {
+            "id": { "const": "magnetar-state-vector" },
+            "shape": { "const": [8] },
+            "units": { "const": "normalized" },
+            "components": {
+              "const": [
+                "radius",
+                "massDensity",
+                "pressure",
+                "magneticFlux",
+                "temperature",
+                "metricAlpha",
+                "metricBeta",
+                "closurePhase"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "closureControlVector": {
+      "allOf": [
+        { "$ref": "#/$defs/tensorBase" },
+        {
+          "type": "object",
+          "required": ["components"],
+          "properties": {
+            "id": { "const": "closure-control-vector" },
+            "shape": { "const": [4] },
+            "units": { "const": "normalized" },
+            "components": {
+              "const": [
+                "timeStep",
+                "radialCellWidth",
+                "fieldCoupling",
+                "damping"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "magnetarClosureUpdate": {
+      "allOf": [
+        { "$ref": "#/$defs/tensorBase" },
+        {
+          "type": "object",
+          "required": ["role"],
+          "properties": {
+            "id": { "const": "magnetar-closure-update" },
+            "shape": { "const": [8] },
+            "units": { "const": "normalized delta" },
+            "role": { "const": "closure-state-delta" }
+          }
+        }
+      ]
+    },
+    "closureResidual": {
+      "allOf": [
+        { "$ref": "#/$defs/tensorBase" },
+        {
+          "type": "object",
+          "required": ["role"],
+          "properties": {
+            "id": { "const": "closure-residual" },
+            "shape": { "const": [1] },
+            "units": { "const": "normalized" },
+            "role": { "const": "admission-residual" }
+          }
+        }
+      ]
+    },
+    "fidelityRuntimeScope": {
+      "type": "object",
+      "required": [
+        "schema",
+        "fullFidelityMagnetarSimulation",
+        "fullPhysicsValidation",
+        "excludedPhysics"
+      ],
+      "additionalProperties": true,
+      "properties": {
+        "schema": { "const": "ulg.magnetar.fidelity-runtime-scope.v0" },
+        "fullFidelityMagnetarSimulation": { "const": false },
+        "fullPhysicsValidation": { "const": false },
+        "excludedPhysics": {
+          "type": "array",
+          "contains": { "const": "validated-production-magnetar-closure" }
+        }
+      }
+    },
+    "closureDescriptor": {
+      "type": "object",
+      "required": [
+        "schema",
+        "descriptorRole",
+        "entryExport",
+        "tensorContract",
+        "descriptorBinding",
+        "scientificValidation"
+      ],
+      "additionalProperties": true,
+      "properties": {
+        "schema": { "const": "eshkol.ulg.magnetar-closure-descriptor.v0" },
+        "descriptorRole": { "const": "magnetar-closure-contract-seed" },
+        "entryExport": { "const": "main" },
+        "scientificValidation": { "const": false },
+        "tensorContract": {
+          "type": "object",
+          "required": ["inputIds", "outputIds", "coordinateSystem", "interpolation"],
+          "additionalProperties": true,
+          "properties": {
+            "inputIds": { "const": ["magnetar-state-vector", "closure-control-vector"] },
+            "outputIds": { "const": ["magnetar-closure-update", "closure-residual"] },
+            "coordinateSystem": { "const": "normalized-radial-cell" },
+            "interpolation": { "const": "reduced-fixture-table-contract" }
+          }
+        },
+        "descriptorBinding": { "$ref": "#/$defs/descriptorBinding" }
+      }
+    },
+    "descriptorBinding": {
+      "type": "object",
+      "required": [
+        "schema",
+        "fidelityRuntimeScope",
+        "tensorRuntimeContract",
+        "ulgInterpolationTable",
+        "moonlabNormalizedReferenceSuite",
+        "peercomputeProductTopologyBinding",
+        "closureTensorRuntimeContract",
+        "runtimeBinding"
+      ],
+      "additionalProperties": true,
+      "properties": {
+        "schema": { "const": "eshkol.ulg.magnetar-closure-descriptor-binding.v0" },
+        "fidelityRuntimeScope": { "$ref": "#/$defs/fidelityRuntimeScope" },
+        "tensorRuntimeContract": { "$ref": "#/$defs/tensorRuntimeContract" },
+        "ulgInterpolationTable": { "$ref": "#/$defs/interpolationTable" },
+        "moonlabNormalizedReferenceSuite": {
+          "type": "object",
+          "required": ["schema", "ready", "fidelityRuntimeScope", "referenceIds"],
+          "additionalProperties": true,
+          "properties": {
+            "schema": { "const": "moonlab.magnetar.normalized-reference-suite.v0" },
+            "ready": { "const": true },
+            "fidelityRuntimeScope": { "$ref": "#/$defs/fidelityRuntimeScope" },
+            "referenceIds": {
+              "const": [
+                "magnetosphere-mhd-reference",
+                "pic-kinetic-plasma-reference",
+                "radiation-transport-reference",
+                "relativistic-correction-reference"
+              ]
+            }
+          }
+        },
+        "peercomputeProductTopologyBinding": {
+          "type": "object",
+          "required": ["schema", "status", "scientificValidation"],
+          "additionalProperties": true,
+          "properties": {
+            "schema": { "const": "peercompute.multiscale.product-topology-binding.v0" },
+            "status": { "const": "descriptor-bound-not-executed" },
+            "scientificValidation": { "const": false }
+          }
+        },
+        "closureTensorRuntimeContract": { "$ref": "#/$defs/closureTensorRuntimeContract" },
+        "runtimeBinding": {
+          "type": "object",
+          "required": ["schema", "runtimeStatus", "derivativeStatus", "scientificValidation"],
+          "additionalProperties": true,
+          "properties": {
+            "schema": { "const": "eshkol.ulg.magnetar-closure-runtime-binding.v0" },
+            "runtimeStatus": { "const": "declared-not-executed" },
+            "derivativeStatus": { "const": "declared-not-computed" },
+            "scientificValidation": { "const": false }
+          }
+        }
+      }
+    },
+    "closureTensorRuntimeContract": {
+      "type": "object",
+      "required": [
+        "schema",
+        "contractId",
+        "status",
+        "runtimeAbi",
+        "executionClaim",
+        "entryExport",
+        "tensorMemoryModel",
+        "coordinateSystem",
+        "inputTensorIds",
+        "outputTensorIds",
+        "tensorDescriptors",
+        "interpolationTable",
+        "sampleShapeValidation",
+        "contractHash",
+        "runtimeStatus",
+        "scientificValidation",
+        "fullPhysicsValidation"
+      ],
+      "additionalProperties": true,
+      "properties": {
+        "schema": { "const": "eshkol.ulg.magnetar-closure-tensor-runtime-contract.v0" },
+        "contractId": { "const": "eshkol:magnetar-closure-tensor-runtime-contract:v0" },
+        "status": { "const": "declared-fixture-contract" },
+        "runtimeAbi": { "const": "wasm32-unknown-unknown:eshkol-host-imports-smoke-v0" },
+        "executionClaim": { "const": "metadata-and-smoke-output-only" },
+        "entryExport": { "const": "main" },
+        "tensorMemoryModel": { "const": "host-managed-linear-f64" },
+        "coordinateSystem": { "const": "normalized-radial-cell" },
+        "inputTensorIds": { "const": ["magnetar-state-vector", "closure-control-vector"] },
+        "outputTensorIds": { "const": ["magnetar-closure-update", "closure-residual"] },
+        "tensorDescriptors": {
+          "type": "object",
+          "required": [
+            "magnetar-state-vector",
+            "closure-control-vector",
+            "magnetar-closure-update",
+            "closure-residual"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "magnetar-state-vector": {
+              "$ref": "#/$defs/compactStateTensorDescriptor"
+            },
+            "closure-control-vector": {
+              "$ref": "#/$defs/compactControlTensorDescriptor"
+            },
+            "magnetar-closure-update": {
+              "$ref": "#/$defs/compactUpdateTensorDescriptor"
+            },
+            "closure-residual": {
+              "$ref": "#/$defs/compactResidualTensorDescriptor"
+            }
+          }
+        },
+        "interpolationTable": {
+          "type": "object",
+          "required": ["id", "schema", "contentHash", "sampleCount"],
+          "additionalProperties": true,
+          "properties": {
+            "id": { "const": "ulg:magnetar-radial-cell-interpolation-table:v0" },
+            "schema": { "const": "eshkol.ulg.magnetar-closure-interpolation-table.v0" },
+            "contentHash": {
+              "const": "sha256:82ca16463d7ffe1d170adb266be61c3959b22a6c352751e99f0f510738a14165"
+            },
+            "sampleCount": { "const": 4 }
+          }
+        },
+        "sampleShapeValidation": {
+          "type": "object",
+          "required": [
+            "schema",
+            "status",
+            "validatedSampleCount",
+            "validatedInputTensorIds",
+            "validatedOutputTensorIds",
+            "scientificValidation"
+          ],
+          "additionalProperties": true,
+          "properties": {
+            "schema": { "const": "eshkol.ulg.tensor-sample-shape-validation.v0" },
+            "status": { "const": "pass" },
+            "validatedSampleCount": { "const": 4 },
+            "validatedInputTensorIds": {
+              "const": ["magnetar-state-vector", "closure-control-vector"]
+            },
+            "validatedOutputTensorIds": {
+              "const": ["magnetar-closure-update", "closure-residual"]
+            },
+            "scientificValidation": { "const": false }
+          }
+        },
+        "contractHash": {
+          "const": "sha256:4b0d9c61ae83f1695978fd2f6b918bdbcab1ccca550b520c0467e7159c805d28"
+        },
+        "runtimeStatus": { "const": "declared-not-executed" },
+        "scientificValidation": { "const": false },
+        "fullPhysicsValidation": { "const": false }
+      }
+    },
+    "compactTensorDescriptor": {
+      "type": "object",
+      "required": ["direction", "dtype", "shape", "layout", "units", "componentCount", "byteLength"],
+      "additionalProperties": true,
+      "properties": {
+        "dtype": { "const": "f64" },
+        "layout": { "const": "dense-row-major" }
+      }
+    },
+    "compactStateTensorDescriptor": {
+      "allOf": [
+        { "$ref": "#/$defs/compactTensorDescriptor" },
+        {
+          "type": "object",
+          "properties": {
+            "direction": { "const": "input" },
+            "shape": { "const": [8] },
+            "units": { "const": "normalized" },
+            "componentCount": { "const": 8 },
+            "byteLength": { "const": 64 }
+          }
+        }
+      ]
+    },
+    "compactControlTensorDescriptor": {
+      "allOf": [
+        { "$ref": "#/$defs/compactTensorDescriptor" },
+        {
+          "type": "object",
+          "properties": {
+            "direction": { "const": "input" },
+            "shape": { "const": [4] },
+            "units": { "const": "normalized" },
+            "componentCount": { "const": 4 },
+            "byteLength": { "const": 32 }
+          }
+        }
+      ]
+    },
+    "compactUpdateTensorDescriptor": {
+      "allOf": [
+        { "$ref": "#/$defs/compactTensorDescriptor" },
+        {
+          "type": "object",
+          "properties": {
+            "direction": { "const": "output" },
+            "shape": { "const": [8] },
+            "units": { "const": "normalized delta" },
+            "componentCount": { "const": 8 },
+            "byteLength": { "const": 64 }
+          }
+        }
+      ]
+    },
+    "compactResidualTensorDescriptor": {
+      "allOf": [
+        { "$ref": "#/$defs/compactTensorDescriptor" },
+        {
+          "type": "object",
+          "properties": {
+            "direction": { "const": "output" },
+            "shape": { "const": [1] },
+            "units": { "const": "normalized" },
+            "componentCount": { "const": 1 },
+            "byteLength": { "const": 8 }
+          }
+        }
+      ]
+    },
+    "tensorRuntimeContract": {
+      "type": "object",
+      "required": [
+        "schema",
+        "contractId",
+        "status",
+        "entryExport",
+        "runtimeStatus",
+        "derivativeStatus",
+        "scientificValidation",
+        "tensorLayout",
+        "inputTensors",
+        "outputTensors",
+        "tableBindings",
+        "runtimeGuards",
+        "claims"
+      ],
+      "additionalProperties": true,
+      "properties": {
+        "schema": { "const": "eshkol.ulg.magnetar-closure-tensor-runtime-contract.v0" },
+        "contractId": { "const": "eshkol:magnetar-closure-tensor-runtime-contract:v0" },
+        "status": { "const": "descriptor-only" },
+        "entryExport": { "const": "main" },
+        "runtimeStatus": { "const": "declared-not-executed" },
+        "derivativeStatus": { "const": "declared-not-computed" },
+        "scientificValidation": { "const": false },
+        "tensorLayout": {
+          "type": "object",
+          "required": ["coordinateSystem", "storageOrder", "dtype"],
+          "additionalProperties": true,
+          "properties": {
+            "coordinateSystem": { "const": "normalized-radial-cell" },
+            "storageOrder": { "const": "dense-row-major" },
+            "dtype": { "const": "f64" }
+          }
+        },
+        "inputTensors": {
+          "type": "array",
+          "prefixItems": [
+            { "$ref": "#/$defs/magnetarStateVector" },
+            { "$ref": "#/$defs/closureControlVector" }
+          ],
+          "minItems": 2,
+          "maxItems": 2
+        },
+        "outputTensors": {
+          "type": "array",
+          "prefixItems": [
+            { "$ref": "#/$defs/magnetarClosureUpdate" },
+            { "$ref": "#/$defs/closureResidual" }
+          ],
+          "minItems": 2,
+          "maxItems": 2
+        },
+        "tableBindings": {
+          "type": "array",
+          "prefixItems": [{ "$ref": "#/$defs/tableBinding" }],
+          "minItems": 1,
+          "maxItems": 1
+        },
+        "runtimeGuards": {
+          "type": "object",
+          "required": ["serviceWorkerSafe", "hasStartSection", "requiresHostImports", "requiresDynamicCode"],
+          "additionalProperties": true,
+          "properties": {
+            "serviceWorkerSafe": { "const": true },
+            "hasStartSection": { "const": false },
+            "requiresHostImports": { "const": true },
+            "requiresDynamicCode": { "const": false }
+          }
+        },
+        "claims": {
+          "type": "object",
+          "required": [
+            "hostRuntimeSmokeFixture",
+            "fullFidelityMagnetarSimulation",
+            "fullPhysicsValidation"
+          ],
+          "additionalProperties": true,
+          "properties": {
+            "hostRuntimeSmokeFixture": { "const": true },
+            "fullFidelityMagnetarSimulation": { "const": false },
+            "fullPhysicsValidation": { "const": false }
+          }
+        }
+      }
+    },
+    "tableBinding": {
+      "type": "object",
+      "required": [
+        "tableId",
+        "tableSchema",
+        "fixtureScope",
+        "sampleCount",
+        "inputTensorIds",
+        "outputTensorIds",
+        "contentHash",
+        "requiredForExecution"
+      ],
+      "additionalProperties": true,
+      "properties": {
+        "tableId": { "const": "ulg:magnetar-radial-cell-interpolation-table:v0" },
+        "tableSchema": { "const": "eshkol.ulg.magnetar-closure-interpolation-table.v0" },
+        "fixtureScope": { "const": "reduced-smoke-fixture-not-magnetar-physics" },
+        "sampleCount": { "const": 4 },
+        "inputTensorIds": { "const": ["magnetar-state-vector", "closure-control-vector"] },
+        "outputTensorIds": { "const": ["magnetar-closure-update", "closure-residual"] },
+        "contentHash": {
+          "const": "sha256:82ca16463d7ffe1d170adb266be61c3959b22a6c352751e99f0f510738a14165"
+        },
+        "requiredForExecution": { "const": false }
+      }
+    },
+    "interpolationTable": {
+      "type": "object",
+      "required": [
+        "schema",
+        "id",
+        "status",
+        "fixtureScope",
+        "scientificValidation",
+        "inputTensorIds",
+        "outputTensorIds",
+        "sampleCount",
+        "contentHash",
+        "samples"
+      ],
+      "additionalProperties": true,
+      "properties": {
+        "schema": { "const": "eshkol.ulg.magnetar-closure-interpolation-table.v0" },
+        "id": { "const": "ulg:magnetar-radial-cell-interpolation-table:v0" },
+        "status": { "const": "computed-fixture" },
+        "fixtureScope": { "const": "reduced-smoke-fixture-not-magnetar-physics" },
+        "scientificValidation": { "const": false },
+        "inputTensorIds": { "const": ["magnetar-state-vector", "closure-control-vector"] },
+        "outputTensorIds": { "const": ["magnetar-closure-update", "closure-residual"] },
+        "sampleCount": { "const": 4 },
+        "contentHash": {
+          "const": "sha256:82ca16463d7ffe1d170adb266be61c3959b22a6c352751e99f0f510738a14165"
+        },
+        "samples": {
+          "type": "array",
+          "minItems": 4,
+          "maxItems": 4,
+          "items": { "$ref": "#/$defs/interpolationSample" }
+        }
+      }
+    },
+    "interpolationSample": {
+      "type": "object",
+      "required": ["id", "inputTensors", "outputTensors"],
+      "additionalProperties": true,
+      "properties": {
+        "id": { "type": "string", "pattern": "^moonlab:" },
+        "inputTensors": {
+          "type": "object",
+          "required": ["magnetar-state-vector", "closure-control-vector"],
+          "properties": {
+            "magnetar-state-vector": { "$ref": "#/$defs/vector8" },
+            "closure-control-vector": { "$ref": "#/$defs/vector4" }
+          }
+        },
+        "outputTensors": {
+          "type": "object",
+          "required": ["magnetar-closure-update", "closure-residual"],
+          "properties": {
+            "magnetar-closure-update": { "$ref": "#/$defs/vector8" },
+            "closure-residual": { "$ref": "#/$defs/vector1" }
+          }
+        }
+      }
+    },
+    "vector1": {
+      "type": "array",
+      "items": { "type": "number" },
+      "minItems": 1,
+      "maxItems": 1
+    },
+    "vector4": {
+      "type": "array",
+      "items": { "type": "number" },
+      "minItems": 4,
+      "maxItems": 4
+    },
+    "vector8": {
+      "type": "array",
+      "items": { "type": "number" },
+      "minItems": 8,
+      "maxItems": 8
+    }
+  }
+}

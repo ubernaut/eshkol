@@ -17,6 +17,12 @@ DEFAULT_SCHEMA = (
     / "ulg"
     / "closure_artifact.schema.json"
 )
+DEFAULT_CONTRACT_SCHEMA = (
+    Path(__file__).resolve().parents[2]
+    / "schemas"
+    / "ulg"
+    / "magnetar_closure_contract.schema.json"
+)
 FIXED_CREATED_AT = "2026-06-06T12:34:56Z"
 
 
@@ -40,6 +46,7 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     parser.add_argument("--repo-root", type=Path, default=Path(__file__).resolve().parents[2])
     parser.add_argument("--eshkol-run", type=Path, required=True)
     parser.add_argument("--schema", type=Path, default=DEFAULT_SCHEMA)
+    parser.add_argument("--contract-schema", type=Path, default=DEFAULT_CONTRACT_SCHEMA)
     return parser.parse_args(argv)
 
 
@@ -147,6 +154,8 @@ def validate_artifact(artifact: dict[str, object]) -> str | None:
         return "magnetar tensor input contract is wrong"
     if tensor_contract.get("outputIds") != ["magnetar-closure-update", "closure-residual"]:
         return "magnetar tensor output contract is wrong"
+    if tensor_contract.get("interpolation") != "reduced-fixture-table-contract":
+        return "magnetar tensor interpolation contract is wrong"
     if "nextContractFields" in descriptor:
         return "magnetar descriptor still carries placeholder nextContractFields"
     descriptor_binding = descriptor.get("descriptorBinding", {})
@@ -175,6 +184,64 @@ def validate_artifact(artifact: dict[str, object]) -> str | None:
         return "magnetar descriptor binding did not name PeerCompute transfer manifest schema"
     if handoff_envelope.get("contentAddressing") != "required":
         return "magnetar descriptor binding did not require content addressing"
+    tensor_runtime_contract = descriptor_binding.get("tensorRuntimeContract", {})
+    if tensor_runtime_contract.get("schema") != "eshkol.ulg.magnetar-closure-tensor-runtime-contract.v0":
+        return "magnetar tensor runtime contract schema is wrong"
+    if tensor_runtime_contract.get("status") != "descriptor-only":
+        return "magnetar tensor runtime contract overstates readiness"
+    if tensor_runtime_contract.get("entryExport") != "main":
+        return "magnetar tensor runtime contract entry export is wrong"
+    if tensor_runtime_contract.get("runtimeStatus") != "declared-not-executed":
+        return "magnetar tensor runtime contract overstates execution"
+    if tensor_runtime_contract.get("derivativeStatus") != "declared-not-computed":
+        return "magnetar tensor runtime contract overstates derivative computation"
+    if tensor_runtime_contract.get("scientificValidation") is not False:
+        return "magnetar tensor runtime contract overstates scientific validation"
+    tensor_layout = tensor_runtime_contract.get("tensorLayout", {})
+    if tensor_layout.get("coordinateSystem") != "normalized-radial-cell":
+        return "magnetar tensor runtime coordinate system is wrong"
+    if tensor_layout.get("dtype") != "f64" or tensor_layout.get("storageOrder") != "dense-row-major":
+        return "magnetar tensor runtime layout is wrong"
+    contract_inputs = tensor_runtime_contract.get("inputTensors", [])
+    contract_outputs = tensor_runtime_contract.get("outputTensors", [])
+    if [item.get("id") for item in contract_inputs] != ["magnetar-state-vector", "closure-control-vector"]:
+        return "magnetar tensor runtime input ids are wrong"
+    if [item.get("shape") for item in contract_inputs] != [[8], [4]]:
+        return "magnetar tensor runtime input shapes are wrong"
+    if [item.get("id") for item in contract_outputs] != ["magnetar-closure-update", "closure-residual"]:
+        return "magnetar tensor runtime output ids are wrong"
+    if [item.get("shape") for item in contract_outputs] != [[8], [1]]:
+        return "magnetar tensor runtime output shapes are wrong"
+    for contract_tensor, top_level_tensor in zip(contract_inputs, inputs):
+        for key in ("id", "kind", "dtype", "shape", "layout", "units", "components"):
+            if contract_tensor.get(key) != top_level_tensor.get(key):
+                return f"magnetar tensor runtime input {contract_tensor.get('id')} diverged at {key}"
+    for contract_tensor, top_level_tensor in zip(contract_outputs, outputs):
+        for key in ("id", "kind", "dtype", "shape", "layout", "units", "role"):
+            if contract_tensor.get(key) != top_level_tensor.get(key):
+                return f"magnetar tensor runtime output {contract_tensor.get('id')} diverged at {key}"
+    contract_table_bindings = tensor_runtime_contract.get("tableBindings", [])
+    if len(contract_table_bindings) != 1:
+        return "magnetar tensor runtime table binding was not emitted"
+    contract_table = contract_table_bindings[0]
+    if contract_table.get("tableId") != "ulg:magnetar-radial-cell-interpolation-table:v0":
+        return "magnetar tensor runtime table id is wrong"
+    if contract_table.get("requiredForExecution") is not False:
+        return "magnetar tensor runtime table incorrectly requires execution"
+    runtime_guards = tensor_runtime_contract.get("runtimeGuards", {})
+    if runtime_guards.get("serviceWorkerSafe") is not True:
+        return "magnetar tensor runtime guard lost service-worker safety"
+    if runtime_guards.get("hasStartSection") is not False:
+        return "magnetar tensor runtime guard did not reject start section"
+    if runtime_guards.get("requiresDynamicCode") is not False:
+        return "magnetar tensor runtime guard overstates dynamic code need"
+    claims = tensor_runtime_contract.get("claims", {})
+    if claims.get("hostRuntimeSmokeFixture") is not True:
+        return "magnetar tensor runtime contract did not mark host-runtime smoke"
+    if claims.get("fullFidelityMagnetarSimulation") is not False:
+        return "magnetar tensor runtime contract overstates full-fidelity simulation"
+    if claims.get("fullPhysicsValidation") is not False:
+        return "magnetar tensor runtime contract overstates full physics validation"
     interpolation = descriptor_binding.get("ulgInterpolationTable", {})
     if interpolation.get("id") != "ulg:magnetar-radial-cell-interpolation-table:v0":
         return "magnetar interpolation table id is wrong"
@@ -198,6 +265,14 @@ def validate_artifact(artifact: dict[str, object]) -> str | None:
         return "magnetar interpolation table sample ids are wrong"
     if interpolation.get("contentHash") != "sha256:82ca16463d7ffe1d170adb266be61c3959b22a6c352751e99f0f510738a14165":
         return "magnetar interpolation table content hash is wrong"
+    if contract_table.get("tableSchema") != interpolation.get("schema"):
+        return "magnetar tensor runtime table schema diverged from interpolation table"
+    if contract_table.get("fixtureScope") != interpolation.get("fixtureScope"):
+        return "magnetar tensor runtime table scope diverged from interpolation table"
+    if contract_table.get("sampleCount") != interpolation.get("sampleCount"):
+        return "magnetar tensor runtime sample count diverged from interpolation table"
+    if contract_table.get("contentHash") != interpolation.get("contentHash"):
+        return "magnetar tensor runtime content hash diverged from interpolation table"
     samples = interpolation.get("samples", [])
     if len(samples) != 4:
         return "magnetar interpolation table samples were not emitted"
@@ -248,6 +323,60 @@ def validate_artifact(artifact: dict[str, object]) -> str | None:
         return "magnetar product topology binding overstates execution"
     if product_binding.get("scientificValidation") is not False:
         return "magnetar product topology binding overstates scientific validation"
+    tensor_runtime_contract = descriptor_binding.get("closureTensorRuntimeContract", {})
+    if tensor_runtime_contract.get("schema") != "eshkol.ulg.magnetar-closure-tensor-runtime-contract.v0":
+        return "magnetar tensor runtime contract schema is wrong"
+    if tensor_runtime_contract.get("contractId") != "eshkol:magnetar-closure-tensor-runtime-contract:v0":
+        return "magnetar tensor runtime contract id is wrong"
+    if tensor_runtime_contract.get("status") != "declared-fixture-contract":
+        return "magnetar tensor runtime contract status is wrong"
+    if tensor_runtime_contract.get("runtimeAbi") != "wasm32-unknown-unknown:eshkol-host-imports-smoke-v0":
+        return "magnetar tensor runtime ABI is wrong"
+    if tensor_runtime_contract.get("executionClaim") != "metadata-and-smoke-output-only":
+        return "magnetar tensor runtime execution claim is wrong"
+    if tensor_runtime_contract.get("entryExport") != "main":
+        return "magnetar tensor runtime entry export is wrong"
+    if tensor_runtime_contract.get("tensorMemoryModel") != "host-managed-linear-f64":
+        return "magnetar tensor runtime memory model is wrong"
+    if tensor_runtime_contract.get("coordinateSystem") != "normalized-radial-cell":
+        return "magnetar tensor runtime coordinate system is wrong"
+    if tensor_runtime_contract.get("inputTensorIds") != ["magnetar-state-vector", "closure-control-vector"]:
+        return "magnetar tensor runtime input ids are wrong"
+    if tensor_runtime_contract.get("outputTensorIds") != ["magnetar-closure-update", "closure-residual"]:
+        return "magnetar tensor runtime output ids are wrong"
+    tensor_descriptors = tensor_runtime_contract.get("tensorDescriptors", {})
+    if tensor_descriptors.get("magnetar-state-vector", {}).get("byteLength") != 64:
+        return "magnetar tensor runtime state-vector byte length is wrong"
+    if tensor_descriptors.get("closure-control-vector", {}).get("componentCount") != 4:
+        return "magnetar tensor runtime control-vector component count is wrong"
+    if tensor_descriptors.get("magnetar-closure-update", {}).get("direction") != "output":
+        return "magnetar tensor runtime update direction is wrong"
+    if tensor_descriptors.get("closure-residual", {}).get("shape") != [1]:
+        return "magnetar tensor runtime residual shape is wrong"
+    contract_table = tensor_runtime_contract.get("interpolationTable", {})
+    if contract_table.get("id") != "ulg:magnetar-radial-cell-interpolation-table:v0":
+        return "magnetar tensor runtime interpolation table id is wrong"
+    if contract_table.get("contentHash") != "sha256:82ca16463d7ffe1d170adb266be61c3959b22a6c352751e99f0f510738a14165":
+        return "magnetar tensor runtime interpolation table hash is wrong"
+    if contract_table.get("sampleCount") != 4:
+        return "magnetar tensor runtime interpolation sample count is wrong"
+    sample_shape_validation = tensor_runtime_contract.get("sampleShapeValidation", {})
+    if sample_shape_validation.get("schema") != "eshkol.ulg.tensor-sample-shape-validation.v0":
+        return "magnetar tensor runtime sample-shape validation schema is wrong"
+    if sample_shape_validation.get("status") != "pass":
+        return "magnetar tensor runtime sample-shape validation did not pass"
+    if sample_shape_validation.get("validatedSampleCount") != 4:
+        return "magnetar tensor runtime sample-shape validation count is wrong"
+    if sample_shape_validation.get("scientificValidation") is not False:
+        return "magnetar tensor runtime sample-shape validation overstates scientific validation"
+    if tensor_runtime_contract.get("contractHash") != "sha256:4b0d9c61ae83f1695978fd2f6b918bdbcab1ccca550b520c0467e7159c805d28":
+        return "magnetar tensor runtime contract hash is wrong"
+    if tensor_runtime_contract.get("runtimeStatus") != "declared-not-executed":
+        return "magnetar tensor runtime contract overstates execution"
+    if tensor_runtime_contract.get("scientificValidation") is not False:
+        return "magnetar tensor runtime contract overstates scientific validation"
+    if tensor_runtime_contract.get("fullPhysicsValidation") is not False:
+        return "magnetar tensor runtime contract overstates full physics validation"
     runtime_binding = descriptor_binding.get("runtimeBinding", {})
     if runtime_binding.get("runtimeStatus") != "declared-not-executed":
         return "magnetar runtime binding overstates execution"
@@ -276,18 +405,21 @@ def main(argv: list[str]) -> int:
     source = repo_root / "examples" / "magnetar_closure.esk"
     metadata = repo_root / "examples" / "magnetar_closure.ulg-metadata.json"
     schema_path = args.schema.resolve()
+    contract_schema_path = args.contract_schema.resolve()
 
     for path, label in (
         (helper, "bundle helper"),
         (source, "magnetar example"),
         (metadata, "magnetar metadata"),
         (schema_path, "ULG schema"),
+        (contract_schema_path, "ULG magnetar contract schema"),
         (args.eshkol_run, "eshkol-run"),
     ):
         if not path.exists():
             return fail(f"{label} missing: {path}")
 
     schema = read_json(schema_path)
+    contract_schema = read_json(contract_schema_path)
     with tempfile.TemporaryDirectory(prefix="eshkol-ulg-magnetar-fixture-") as tmp:
         bundle_dir = Path(tmp) / "bundle"
         result = run(
@@ -325,6 +457,9 @@ def main(argv: list[str]) -> int:
         validation_error = schema_validation_error(schema, artifact)
         if validation_error:
             return fail(validation_error)
+        contract_validation_error = schema_validation_error(contract_schema, artifact)
+        if contract_validation_error:
+            return fail(contract_validation_error)
         artifact_error = validate_artifact(artifact)
         if artifact_error:
             return fail(artifact_error)

@@ -62,7 +62,7 @@ Exact arithmetic, the numeric tower, category-theoretic models.
 | Example | What it shows | LOC |
 |---------|--------------|----:|
 | **[milli_mag_bohrification.esk](milli_mag_bohrification.esk)** | CODATA physical-constants demonstration: ten PASS assertions covering Bohrification of the milli-magnetic model, K-homology pairing, projection round-trip | 60 |
-| **[magnetar_closure.esk](magnetar_closure.esk)** | Deterministic ULG magnetar closure descriptor fixture with typed metadata in `magnetar_closure.ulg-metadata.json` | 18 |
+| **[magnetar_closure.esk](magnetar_closure.esk)** | Deterministic ULG magnetar closure descriptor fixture with typed tensor/runtime metadata in `magnetar_closure.ulg-metadata.json` and `schemas/ulg/magnetar_closure_contract.schema.json` | 18 |
 
 ---
 

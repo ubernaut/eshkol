@@ -160,6 +160,7 @@ The descriptor also carries
 "eshkol.ulg.magnetar-closure-descriptor-binding.v0"`. That binding names the
 PeerCompute `peercompute.ulg.handoff-service-envelope.v0` relay wrapper, the
 `peercompute.ulg.handoff-transfer-manifest.v0` transfer manifest, a reduced
+`eshkol.ulg.magnetar-closure-tensor-runtime-contract.v0`, a reduced
 `eshkol.ulg.magnetar-closure-interpolation-table.v0` fixture table, MoonLab's
 normalized four-family magnetar reference suite
 (`sha256:87e078026a9c2233afcccfd5c13f4ceb5d46cd301eb51fa7d0c15ef106a8e029`),
@@ -208,6 +209,13 @@ The magnetar descriptor fixture path is covered by:
 ```bash
 ctest --test-dir build -R '^ulg_magnetar_closure_fixture_test$' --output-on-failure
 ```
+
+That test validates the generated artifact against both
+`schemas/ulg/closure_artifact.schema.json` and
+`schemas/ulg/magnetar_closure_contract.schema.json`. The magnetar-specific
+schema checks the typed closure tensors, the tensor/runtime contract, the table
+input/output tensor shapes, runtime guard flags, and the absence of any
+full-fidelity or scientific validation claim.
 
 The browser host-import surface is covered by:
 
@@ -272,6 +280,22 @@ The generated artifact includes the ULG closure schema's required fields:
   `fixtureScope = "reduced-smoke-fixture-not-magnetar-physics"`,
   `scientificValidation = false`, `sampleCount = 4`, and content hash
   `sha256:82ca16463d7ffe1d170adb266be61c3959b22a6c352751e99f0f510738a14165`.
+- Optional `validation.closureDescriptor.descriptorBinding.tensorRuntimeContract`
+  metadata. The magnetar fixture uses
+  `schema = "eshkol.ulg.magnetar-closure-tensor-runtime-contract.v0"` to repeat
+  the typed input/output tensor descriptors in runtime-adapter form, bind them
+  to the reduced interpolation table, and declare service-worker/runtime guards:
+  `serviceWorkerSafe = true`, `hasStartSection = false`,
+  `requiresHostImports = true`, and `requiresDynamicCode = false`. The contract
+  stays `status = "descriptor-only"`, `runtimeStatus = "declared-not-executed"`,
+  `derivativeStatus = "declared-not-computed"`, and
+  `scientificValidation = false`.
+- Optional `validation.closureDescriptor.descriptorBinding.closureTensorRuntimeContract`
+  metadata. This is a compact, hash-addressed form of the same tensor/runtime
+  contract for downstream adapter probes. It records tensor byte lengths,
+  sample-shape validation status, and `runtimeAbi =
+  "wasm32-unknown-unknown:eshkol-host-imports-smoke-v0"` while still limiting
+  the execution claim to `"metadata-and-smoke-output-only"`.
 - `provenance` hashes for the source or input WASM and emitted module.
 
 The helper intentionally does not infer scientific physics tensor descriptors or
