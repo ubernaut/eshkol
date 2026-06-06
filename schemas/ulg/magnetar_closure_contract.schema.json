@@ -11,7 +11,8 @@
     "validity",
     "validation",
     "uncertainty",
-    "derivatives"
+    "derivatives",
+    "provenance"
   ],
   "additionalProperties": true,
   "properties": {
@@ -90,9 +91,58 @@
       ],
       "minItems": 1,
       "maxItems": 1
+    },
+    "provenance": {
+      "type": "object",
+      "required": [
+        "inputHash",
+        "sourceSha256",
+        "wasmSha256",
+        "sourceContracts"
+      ],
+      "additionalProperties": true,
+      "properties": {
+        "inputHash": { "$ref": "#/$defs/sha256" },
+        "sourceSha256": { "$ref": "#/$defs/sha256" },
+        "wasmSha256": { "$ref": "#/$defs/sha256" },
+        "sourceContracts": {
+          "type": "array",
+          "prefixItems": [{ "$ref": "#/$defs/sourceContract" }],
+          "minItems": 1,
+          "maxItems": 1
+        }
+      }
     }
   },
   "$defs": {
+    "sha256": {
+      "type": "string",
+      "pattern": "^sha256:[0-9a-f]{64}$"
+    },
+    "sourceContract": {
+      "type": "object",
+      "required": [
+        "line",
+        "schema",
+        "closureKind",
+        "entryExport",
+        "tensorRuntimeContract",
+        "metadataPath",
+        "scientificValidation",
+        "fullPhysicsValidation"
+      ],
+      "additionalProperties": true,
+      "properties": {
+        "line": { "type": "integer", "minimum": 1 },
+        "schema": { "const": "eshkol.ulg.define-ulg-closure-source.v0" },
+        "closureKind": { "const": "magnetar-closure-descriptor-fixture" },
+        "entryExport": { "const": "main" },
+        "tensorRuntimeContract": { "const": "eshkol:magnetar-closure-tensor-runtime-contract:v0" },
+        "metadataPath": { "const": "magnetar_closure.ulg-metadata.json" },
+        "scientificValidation": { "const": false },
+        "fullPhysicsValidation": { "const": false }
+      }
+    },
     "tensorBase": {
       "type": "object",
       "required": ["id", "kind", "dtype", "shape", "layout", "units"],

@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import subprocess
 import sys
@@ -29,6 +30,14 @@ FIXED_CREATED_AT = "2026-06-06T12:34:56Z"
 def fail(message: str) -> int:
     print(f"FAIL: {message}", file=sys.stderr)
     return 1
+
+
+def sha256_file(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as handle:
+        for chunk in iter(lambda: handle.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
 
 
 def run(command: list[str]) -> subprocess.CompletedProcess[str]:
@@ -73,7 +82,7 @@ def schema_validation_error(schema: dict[str, object], artifact: dict[str, objec
     return None
 
 
-def validate_artifact(artifact: dict[str, object]) -> str | None:
+def validate_artifact(artifact: dict[str, object], source_path: Path) -> str | None:
     if artifact.get("closureKind") != "magnetar-closure-descriptor-fixture":
         return "magnetar closureKind was not emitted"
     if artifact.get("sourceService") != "eshkol":
@@ -395,6 +404,14 @@ def validate_artifact(artifact: dict[str, object]) -> str | None:
     provenance = artifact.get("provenance", {})
     if provenance.get("createdAt") != FIXED_CREATED_AT:
         return "magnetar fixture did not preserve fixed createdAt"
+    expected_source_sha256 = f"sha256:{sha256_file(source_path)}"
+    if provenance.get("sourceSha256") != expected_source_sha256:
+        return "magnetar fixture sourceSha256 does not match source file"
+    if provenance.get("inputHash") != expected_source_sha256:
+        return "magnetar fixture inputHash does not match source file"
+    module_sha256 = artifact.get("execution", {}).get("module", {}).get("sha256")
+    if provenance.get("wasmSha256") != module_sha256:
+        return "magnetar fixture wasmSha256 does not match execution module"
     source_contracts = provenance.get("sourceContracts", [])
     if len(source_contracts) != 1:
         return "magnetar fixture source contract marker was not preserved"
@@ -407,6 +424,8 @@ def validate_artifact(artifact: dict[str, object]) -> str | None:
         return "magnetar source contract entry export is wrong"
     if source_contract.get("tensorRuntimeContract") != "eshkol:magnetar-closure-tensor-runtime-contract:v0":
         return "magnetar source contract tensor runtime contract id is wrong"
+    if source_contract.get("metadataPath") != "magnetar_closure.ulg-metadata.json":
+        return "magnetar source contract metadata path is wrong"
     if source_contract.get("scientificValidation") is not False:
         return "magnetar source contract overstates scientific validation"
     if source_contract.get("fullPhysicsValidation") is not False:
@@ -476,7 +495,7 @@ def main(argv: list[str]) -> int:
         contract_validation_error = schema_validation_error(contract_schema, artifact)
         if contract_validation_error:
             return fail(contract_validation_error)
-        artifact_error = validate_artifact(artifact)
+        artifact_error = validate_artifact(artifact, source)
         if artifact_error:
             return fail(artifact_error)
 
@@ -486,6 +505,41 @@ def main(argv: list[str]) -> int:
         copy_files = set(manifest.get("manualDeploy", {}).get("copyFiles", []))
         if "magnetar-closure.ulg.json" not in copy_files or "magnetar-closure.wasm" not in copy_files:
             return fail("magnetar bundle manifest copyFiles is incomplete")
+
+        bad_source = Path(tmp) / "bad_magnetar_closure.esk"
+        bad_metadata = Path(tmp) / "magnetar_closure.ulg-metadata.json"
+        bad_metadata.write_text(metadata.read_text(encoding="utf-8"), encoding="utf-8")
+        bad_source.write_text(
+            source.read_text(encoding="utf-8").replace(
+                "tensorRuntimeContract=eshkol:magnetar-closure-tensor-runtime-contract:v0",
+                "tensorRuntimeContract=eshkol:wrong-magnetar-contract:v0",
+            ),
+            encoding="utf-8",
+        )
+        bad_bundle_dir = Path(tmp) / "bad-bundle"
+        bad_result = run(
+            [
+                sys.executable,
+                str(helper),
+                str(bad_source),
+                "--eshkol-run",
+                str(args.eshkol_run),
+                "--output-dir",
+                str(bad_bundle_dir),
+                "--name",
+                "magnetar-closure",
+                "--metadata-json",
+                str(bad_metadata),
+                "--require-export",
+                "main",
+                "--created-at",
+                FIXED_CREATED_AT,
+            ]
+        )
+        if bad_result.returncode == 0:
+            return fail("magnetar source contract drift was not rejected")
+        if "tensorRuntimeContract" not in bad_result.stdout:
+            return fail("magnetar source contract drift rejection did not name tensorRuntimeContract")
 
     print("PASS")
     return 0
