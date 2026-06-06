@@ -60,7 +60,8 @@ scripts/export_ulg_closure_bundle.py \
   examples/hello.esk \
   --eshkol-run build/eshkol-run \
   --output-dir build/ulg/hello-bundle \
-  --name hello
+  --name hello \
+  --created-at 2026-06-06T12:34:56Z
 ```
 
 The command stages a static bundle:
@@ -112,8 +113,14 @@ scripts/export_ulg_closure_bundle.py \
   --eshkol-run build/eshkol-run \
   --output-dir build/ulg/hello-bundle \
   --name hello \
-  --validation-json build/ulg/hello-validation.json
+  --validation-json build/ulg/hello-validation.json \
+  --created-at 2026-06-06T12:34:56Z
 ```
+
+Use `--created-at` when you need repeatable manual deployment metadata. The
+bundle exporter passes the normalized timestamp through to the nested artifact
+helper, so `hello.ulg.json` and `ulg_bundle_manifest.json` record the same
+creation time. Without the flag, both files use the current UTC time.
 
 For an already-built module, pass the `.wasm` file instead:
 

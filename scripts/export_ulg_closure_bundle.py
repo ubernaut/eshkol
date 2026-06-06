@@ -47,6 +47,25 @@ def display_path(path: Path) -> str:
         return path.as_posix()
 
 
+def utc_now_string() -> str:
+    return dt.datetime.now(dt.timezone.utc).isoformat().replace("+00:00", "Z")
+
+
+def normalize_created_at(raw: str | None) -> str:
+    if raw is None:
+        return utc_now_string()
+    value = raw.strip()
+    if not value:
+        raise RuntimeError("--created-at must not be empty")
+    try:
+        parsed = dt.datetime.fromisoformat(value.replace("Z", "+00:00"))
+    except ValueError as exc:
+        raise RuntimeError("--created-at must be an ISO-8601 timestamp") from exc
+    if parsed.tzinfo is None:
+        raise RuntimeError("--created-at must include a timezone offset or Z")
+    return parsed.astimezone(dt.timezone.utc).isoformat().replace("+00:00", "Z")
+
+
 def validate_bundle_name(name: str) -> str:
     if not name or not SAFE_NAME_RE.fullmatch(name):
         raise RuntimeError("bundle name must contain only letters, numbers, dots, dashes, or underscores")
@@ -80,6 +99,7 @@ def build_helper_command(
     wasm_path: Path,
     args: argparse.Namespace,
     compile_source: bool,
+    created_at: str,
 ) -> list[str]:
     command = [
         sys.executable,
@@ -104,6 +124,7 @@ def build_helper_command(
     pass_arg(command, "--validation-json", args.validation_json)
     pass_arg(command, "--uncertainty-json", args.uncertainty_json)
     pass_arg(command, "--derivatives-json", args.derivatives_json)
+    pass_arg(command, "--created-at", created_at)
     pass_repeated(command, "--require-export", args.require_export)
     return command
 
@@ -135,6 +156,7 @@ def write_bundle_manifest(
     schema_path: Path,
     host_imports_path: Path,
     helper_command: list[str],
+    created_at: str,
 ) -> None:
     artifact_rel = artifact_path.relative_to(manifest_path.parent).as_posix()
     wasm_rel = wasm_path.relative_to(manifest_path.parent).as_posix()
@@ -142,7 +164,7 @@ def write_bundle_manifest(
     host_imports_rel = host_imports_path.relative_to(manifest_path.parent).as_posix()
     manifest = {
         "schema": BUNDLE_MANIFEST_SCHEMA,
-        "createdAt": dt.datetime.now(dt.timezone.utc).isoformat().replace("+00:00", "Z"),
+        "createdAt": created_at,
         "source": {
             "path": display_path(source_input),
             "type": source_type,
@@ -205,6 +227,10 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     parser.add_argument("--uncertainty-json", help="JSON object or JSON file path for uncertainty")
     parser.add_argument("--derivatives-json", help="JSON array or JSON file path for derivatives")
     parser.add_argument(
+        "--created-at",
+        help="ISO-8601 creation timestamp for reproducible bundle metadata; defaults to current UTC time",
+    )
+    parser.add_argument(
         "--require-export",
         action="append",
         default=[],
@@ -227,6 +253,7 @@ def main(argv: list[str]) -> int:
 
     output_dir = args.output_dir.resolve()
     output_dir.mkdir(parents=True, exist_ok=True)
+    created_at = normalize_created_at(args.created_at)
     name = validate_bundle_name(args.name) if args.name else default_bundle_name(input_path)
     artifact_path = output_dir / f"{name}.ulg.json"
     wasm_path = output_dir / f"{name}.wasm"
@@ -254,6 +281,7 @@ def main(argv: list[str]) -> int:
         wasm_path=wasm_path,
         args=args,
         compile_source=compile_source,
+        created_at=created_at,
     )
     subprocess.run(helper_command, check=True)
     if not wasm_path.exists():
@@ -271,6 +299,7 @@ def main(argv: list[str]) -> int:
         schema_path=schema_dest,
         host_imports_path=host_imports_dest,
         helper_command=helper_command,
+        created_at=created_at,
     )
 
     print(f"Wrote ULG closure bundle: {output_dir}")

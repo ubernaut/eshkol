@@ -28,6 +28,7 @@ REQUIRED_TOP_LEVEL = {
     "validity",
     "provenance",
 }
+FIXED_CREATED_AT = "2026-06-06T12:34:56Z"
 
 
 def fail(message: str) -> int:
@@ -130,6 +131,8 @@ def main(argv: list[str]) -> int:
                 str(wasm_path),
                 "--artifact",
                 str(artifact_path),
+                "--created-at",
+                FIXED_CREATED_AT,
             ]
         )
         if result.returncode != 0:
@@ -169,6 +172,8 @@ def main(argv: list[str]) -> int:
             return fail("artifact unexpectedly requires JIT")
         if artifact["validity"]["requiresDynamicCode"] is not False:
             return fail("artifact unexpectedly requires dynamic code")
+        if artifact["provenance"]["createdAt"] != FIXED_CREATED_AT:
+            return fail("artifact did not preserve fixed createdAt")
 
         module = artifact["execution"]["module"]
         if module["url"] != "hello.wasm":

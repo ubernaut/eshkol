@@ -12,6 +12,9 @@ import tempfile
 from pathlib import Path
 
 
+FIXED_CREATED_AT = "2026-06-06T12:34:56Z"
+
+
 def fail(message: str) -> int:
     print(f"FAIL: {message}", file=sys.stderr)
     return 1
@@ -65,7 +68,12 @@ def schema_validation_error(schema: dict[str, object], artifact: dict[str, objec
     return None
 
 
-def validate_bundle(bundle_dir: Path, name: str, source_type: str) -> str | None:
+def validate_bundle(
+    bundle_dir: Path,
+    name: str,
+    source_type: str,
+    created_at: str | None = None,
+) -> str | None:
     artifact_path = bundle_dir / f"{name}.ulg.json"
     wasm_path = bundle_dir / f"{name}.wasm"
     schema_path = bundle_dir / "schemas" / "ulg" / "closure_artifact.schema.json"
@@ -91,6 +99,8 @@ def validate_bundle(bundle_dir: Path, name: str, source_type: str) -> str | None
         return "artifact is not service-worker safe"
     if artifact["validity"]["requiresDynamicCode"] is not False:
         return "artifact unexpectedly requires dynamic code"
+    if created_at is not None and artifact["provenance"]["createdAt"] != created_at:
+        return "artifact createdAt does not match fixed timestamp"
     output_semantics = artifact.get("validation", {}).get("outputSemantics", {})
     if output_semantics:
         if output_semantics.get("schema") != "eshkol.ulg.closure-output-semantics.v0":
@@ -114,6 +124,8 @@ def validate_bundle(bundle_dir: Path, name: str, source_type: str) -> str | None
     manifest = read_json(manifest_path)
     if manifest["schema"] != "eshkol.ulg.closure-bundle.v0":
         return "bundle manifest schema id is wrong"
+    if created_at is not None and manifest["createdAt"] != created_at:
+        return "bundle manifest createdAt does not match fixed timestamp"
     if manifest["source"]["type"] != source_type:
         return "bundle manifest source type is wrong"
     if manifest["artifact"]["path"] != f"{name}.ulg.json":
@@ -204,11 +216,13 @@ def main(argv: list[str]) -> int:
                 "hello",
                 "--validation-json",
                 str(validation_path),
+                "--created-at",
+                FIXED_CREATED_AT,
             ]
         )
         if source_result.returncode != 0:
             return fail("source bundle export failed\n" + source_result.stdout)
-        validation_error = validate_bundle(source_bundle, "hello", "eshkol-source")
+        validation_error = validate_bundle(source_bundle, "hello", "eshkol-source", FIXED_CREATED_AT)
         if validation_error:
             return fail(validation_error)
 
@@ -222,11 +236,13 @@ def main(argv: list[str]) -> int:
                 str(parse_bundle),
                 "--name",
                 "hello-parse",
+                "--created-at",
+                FIXED_CREATED_AT,
             ]
         )
         if parse_result.returncode != 0:
             return fail("parse-only bundle export failed\n" + parse_result.stdout)
-        validation_error = validate_bundle(parse_bundle, "hello-parse", "wasm-module")
+        validation_error = validate_bundle(parse_bundle, "hello-parse", "wasm-module", FIXED_CREATED_AT)
         if validation_error:
             return fail(validation_error)
 
