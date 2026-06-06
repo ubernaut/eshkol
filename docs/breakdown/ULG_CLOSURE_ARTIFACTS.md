@@ -175,7 +175,7 @@ PeerCompute `peercompute.ulg.handoff-service-envelope.v0` relay wrapper, the
 `eshkol.ulg.magnetar-closure-tensor-runtime-contract.v0`, a reduced
 `eshkol.ulg.magnetar-closure-interpolation-table.v0` fixture table, MoonLab's
 normalized four-family magnetar reference suite
-(`sha256:87e078026a9c2233afcccfd5c13f4ceb5d46cd301eb51fa7d0c15ef106a8e029`),
+(`sha256:7d4e6372e49689d2202914e210af84d19d776dc6fbc5b7e08b19cbedfb71b455`),
 MoonLab closure-surface sample ids, and the reduced PeerCompute product-topology
 binding. Runtime execution and derivative production remain
 `declared-not-executed` / `declared-not-computed`.

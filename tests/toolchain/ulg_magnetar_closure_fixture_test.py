@@ -299,7 +299,7 @@ def validate_artifact(artifact: dict[str, object], source_path: Path) -> str | N
     moonlab_suite = descriptor_binding.get("moonlabNormalizedReferenceSuite", {})
     if moonlab_suite.get("schema") != "moonlab.magnetar.normalized-reference-suite.v0":
         return "magnetar descriptor binding did not name MoonLab normalized suite schema"
-    if moonlab_suite.get("contentHash") != "sha256:87e078026a9c2233afcccfd5c13f4ceb5d46cd301eb51fa7d0c15ef106a8e029":
+    if moonlab_suite.get("contentHash") != "sha256:7d4e6372e49689d2202914e210af84d19d776dc6fbc5b7e08b19cbedfb71b455":
         return "magnetar descriptor binding MoonLab suite hash is wrong"
     if moonlab_suite.get("ready") is not True:
         return "magnetar descriptor binding MoonLab suite was not marked ready"

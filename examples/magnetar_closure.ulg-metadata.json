@@ -307,7 +307,7 @@
           "schema": "moonlab.magnetar.normalized-reference-suite.v0",
           "assetId": "moonlab:magnetar-reference-contracts:normalized-suite:v0",
           "assetPath": "service-assets/moonlab/magnetar-reference-contracts.json",
-          "contentHash": "sha256:87e078026a9c2233afcccfd5c13f4ceb5d46cd301eb51fa7d0c15ef106a8e029",
+          "contentHash": "sha256:7d4e6372e49689d2202914e210af84d19d776dc6fbc5b7e08b19cbedfb71b455",
           "status": "reference-contract-suite-ready",
           "ready": true,
           "fidelityRuntimeScope": {
