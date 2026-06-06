@@ -95,8 +95,12 @@
           "relaySafeTransfer": "required"
         },
         "ulgInterpolationTable": {
+          "schema": "eshkol.ulg.magnetar-closure-interpolation-table.v0",
           "id": "ulg:magnetar-radial-cell-interpolation-table:v0",
-          "status": "declared-not-computed",
+          "status": "computed-fixture",
+          "tableVersion": "v0",
+          "fixtureScope": "reduced-smoke-fixture-not-magnetar-physics",
+          "scientificValidation": false,
           "coordinateSystem": "normalized-radial-cell",
           "inputTensorIds": [
             "magnetar-state-vector",
@@ -105,6 +109,60 @@
           "outputTensorIds": [
             "magnetar-closure-update",
             "closure-residual"
+          ],
+          "sampleCount": 4,
+          "sampleIds": [
+            "moonlab:magnetosphere-mhd-reference",
+            "moonlab:pic-kinetic-plasma-reference",
+            "moonlab:radiation-transport-reference",
+            "moonlab:relativistic-correction-reference"
+          ],
+          "contentHash": "sha256:82ca16463d7ffe1d170adb266be61c3959b22a6c352751e99f0f510738a14165",
+          "samples": [
+            {
+              "id": "moonlab:magnetosphere-mhd-reference",
+              "inputTensors": {
+                "magnetar-state-vector": [0.125, 0.78, 0.31, 0.92, 0.44, 0.98, 0.01, 0.0],
+                "closure-control-vector": [0.01, 0.125, 0.2, 0.05]
+              },
+              "outputTensors": {
+                "magnetar-closure-update": [0.0008, -0.0012, 0.0003, -0.0004, 0.0005, 0.0, 0.0, 0.0001],
+                "closure-residual": [0.0002]
+              }
+            },
+            {
+              "id": "moonlab:pic-kinetic-plasma-reference",
+              "inputTensors": {
+                "magnetar-state-vector": [0.375, 0.64, 0.28, 0.81, 0.51, 0.96, 0.02, 0.25],
+                "closure-control-vector": [0.01, 0.125, 0.24, 0.05]
+              },
+              "outputTensors": {
+                "magnetar-closure-update": [0.0006, -0.0009, 0.0004, -0.0003, 0.0006, 0.0, 0.0, 0.0002],
+                "closure-residual": [0.0003]
+              }
+            },
+            {
+              "id": "moonlab:radiation-transport-reference",
+              "inputTensors": {
+                "magnetar-state-vector": [0.625, 0.49, 0.22, 0.68, 0.57, 0.94, 0.03, 0.5],
+                "closure-control-vector": [0.01, 0.125, 0.18, 0.06]
+              },
+              "outputTensors": {
+                "magnetar-closure-update": [0.0004, -0.0007, 0.0005, -0.0002, 0.0007, 0.0, 0.0, 0.0003],
+                "closure-residual": [0.0004]
+              }
+            },
+            {
+              "id": "moonlab:relativistic-correction-reference",
+              "inputTensors": {
+                "magnetar-state-vector": [0.875, 0.35, 0.19, 0.54, 0.63, 0.91, 0.04, 0.75],
+                "closure-control-vector": [0.01, 0.125, 0.16, 0.07]
+              },
+              "outputTensors": {
+                "magnetar-closure-update": [0.0003, -0.0005, 0.0006, -0.0001, 0.0008, 0.0, 0.0, 0.0004],
+                "closure-residual": [0.0005]
+              }
+            }
           ]
         },
         "moonlabNormalizedReferenceSuite": {
