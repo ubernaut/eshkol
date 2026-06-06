@@ -9,6 +9,131 @@
     }
   }
 
+  function assertObject(value, label) {
+    if (value === null || typeof value !== "object" || Array.isArray(value)) {
+      throw new Error(`${label} must be an object`);
+    }
+  }
+
+  function assertInteger(value, label) {
+    if (!Number.isInteger(value)) {
+      throw new Error(`${label} must be an integer`);
+    }
+  }
+
+  function createEshkolTensorMemoryBinding(memory, linearMemoryBinding) {
+    assertObject(linearMemoryBinding, "linearMemoryBinding");
+    if (!(memory instanceof WebAssembly.Memory)) {
+      throw new Error("memory must be a WebAssembly.Memory");
+    }
+    if (linearMemoryBinding.schema !== "eshkol.ulg.tensor-linear-memory-binding.v0") {
+      throw new Error("linearMemoryBinding schema is not supported");
+    }
+    if (linearMemoryBinding.entryExportConsumesOffsets !== false) {
+      throw new Error("linearMemoryBinding must not claim entry-export consumption");
+    }
+    if (linearMemoryBinding.scientificValidation !== false || linearMemoryBinding.fullPhysicsValidation !== false) {
+      throw new Error("linearMemoryBinding must not claim physics validation");
+    }
+
+    const memoryImport = linearMemoryBinding.memoryImport || {};
+    if (memoryImport.module !== "env" || memoryImport.name !== "__linear_memory") {
+      throw new Error("linearMemoryBinding must target env.__linear_memory");
+    }
+    const elementByteLength = linearMemoryBinding.elementByteLength;
+    const alignmentBytes = linearMemoryBinding.alignmentBytes;
+    assertInteger(elementByteLength, "linearMemoryBinding.elementByteLength");
+    assertInteger(alignmentBytes, "linearMemoryBinding.alignmentBytes");
+    if (linearMemoryBinding.elementType !== "f64" || elementByteLength !== 8) {
+      throw new Error("linearMemoryBinding only supports f64 elements");
+    }
+    const baseOffset = memoryImport.baseOffset;
+    const totalByteLength = memoryImport.totalByteLength;
+    assertInteger(baseOffset, "linearMemoryBinding.memoryImport.baseOffset");
+    assertInteger(totalByteLength, "linearMemoryBinding.memoryImport.totalByteLength");
+    if (baseOffset < 0 || totalByteLength <= 0) {
+      throw new Error("linearMemoryBinding memory range must be positive");
+    }
+    if (memory.buffer.byteLength < baseOffset + totalByteLength) {
+      throw new Error("linearMemoryBinding range exceeds linear memory");
+    }
+
+    const tensorSpecs = linearMemoryBinding.tensors;
+    if (!Array.isArray(tensorSpecs) || tensorSpecs.length === 0) {
+      throw new Error("linearMemoryBinding.tensors must be a non-empty array");
+    }
+    const views = Object.create(null);
+    const specsById = Object.create(null);
+    const ranges = [];
+    for (const spec of tensorSpecs) {
+      assertObject(spec, "linearMemoryBinding tensor");
+      if (typeof spec.id !== "string" || spec.id.length === 0) {
+        throw new Error("linearMemoryBinding tensor id must be a non-empty string");
+      }
+      if (spec.dtype !== "f64") {
+        throw new Error(`${spec.id} must use f64 dtype`);
+      }
+      if (spec.consumedByEntryExport !== false) {
+        throw new Error(`${spec.id} must not claim entry-export consumption`);
+      }
+      assertInteger(spec.byteOffset, `${spec.id}.byteOffset`);
+      assertInteger(spec.byteLength, `${spec.id}.byteLength`);
+      assertInteger(spec.elementCount, `${spec.id}.elementCount`);
+      if (spec.byteOffset % alignmentBytes !== 0) {
+        throw new Error(`${spec.id} byteOffset is not aligned`);
+      }
+      if (spec.byteLength !== spec.elementCount * elementByteLength) {
+        throw new Error(`${spec.id} byteLength does not match elementCount`);
+      }
+      const end = spec.byteOffset + spec.byteLength;
+      if (spec.byteOffset < baseOffset || end > baseOffset + totalByteLength) {
+        throw new Error(`${spec.id} is outside the declared memory range`);
+      }
+      ranges.push({ id: spec.id, start: spec.byteOffset, end });
+      specsById[spec.id] = spec;
+      views[spec.id] = new Float64Array(memory.buffer, spec.byteOffset, spec.elementCount);
+    }
+    ranges.sort((left, right) => left.start - right.start);
+    for (let index = 1; index < ranges.length; index += 1) {
+      if (ranges[index - 1].end > ranges[index].start) {
+        throw new Error(`${ranges[index - 1].id} overlaps ${ranges[index].id}`);
+      }
+    }
+
+    return {
+      memory,
+      linearMemoryBinding,
+      views,
+      descriptorFor(id) {
+        return specsById[id] || null;
+      },
+      writeTensor(id, values) {
+        const view = views[id];
+        if (!view) throw new Error(`unknown tensor id: ${id}`);
+        if (!Array.isArray(values) && !(values instanceof Float64Array)) {
+          throw new Error(`${id} values must be an array`);
+        }
+        if (values.length !== view.length) {
+          throw new Error(`${id} expected ${view.length} values, got ${values.length}`);
+        }
+        view.set(values);
+      },
+      readTensor(id) {
+        const view = views[id];
+        if (!view) throw new Error(`unknown tensor id: ${id}`);
+        return Array.from(view);
+      },
+      fillTensor(id, value) {
+        const view = views[id];
+        if (!view) throw new Error(`unknown tensor id: ${id}`);
+        view.fill(Number(value));
+      },
+      snapshot() {
+        return Object.fromEntries(Object.keys(views).map((id) => [id, Array.from(views[id])]));
+      },
+    };
+  }
+
   function createEshkolHostImportObject(options = {}) {
     const memory = options.memory || new WebAssembly.Memory({
       initial: options.memoryInitialPages || 256,
@@ -66,7 +191,7 @@
     };
   }
 
-  const api = { createEshkolHostImportObject };
+  const api = { createEshkolHostImportObject, createEshkolTensorMemoryBinding };
   root.EshkolHostImports = api;
   if (typeof module !== "undefined" && module.exports) {
     module.exports = api;

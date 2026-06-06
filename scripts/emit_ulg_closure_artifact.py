@@ -582,6 +582,140 @@ def require_production_handler_boundary_value(
         )
 
 
+def require_contract_value(
+    source: dict[str, object],
+    path: str,
+    expected: object,
+) -> None:
+    key = path.rsplit(".", 1)[-1]
+    if source.get(key) != expected:
+        raise RuntimeError(f"{path} must be {expected!r}; got {source.get(key)!r}")
+
+
+def require_contract_int(source: dict[str, object], path: str) -> int:
+    key = path.rsplit(".", 1)[-1]
+    value = source.get(key)
+    if not isinstance(value, int) or isinstance(value, bool):
+        raise RuntimeError(f"{path} must be an integer")
+    return value
+
+
+def compute_compact_contract_hash(contract: dict[str, object]) -> str:
+    canonical = json.loads(json.dumps(contract))
+    canonical.pop("contractHash", None)
+    payload = json.dumps(canonical, sort_keys=True, separators=(",", ":")).encode("utf-8")
+    return f"sha256:{hashlib.sha256(payload).hexdigest()}"
+
+
+def validate_linear_memory_binding(contract: dict[str, object]) -> None:
+    binding = get_nested_mapping(contract, ("linearMemoryBinding",))
+    if not binding:
+        return
+
+    require_contract_value(binding, "linearMemoryBinding.schema", "eshkol.ulg.tensor-linear-memory-binding.v0")
+    require_contract_value(binding, "linearMemoryBinding.status", "host-layout-smoke-bound-not-consumed")
+    require_contract_value(binding, "linearMemoryBinding.runtimeStatus", "host-layout-smoke-only")
+    require_contract_value(binding, "linearMemoryBinding.executionClaim", "tensor-buffer-layout-only")
+    require_contract_value(binding, "linearMemoryBinding.entryExportConsumesOffsets", False)
+    require_contract_value(binding, "linearMemoryBinding.elementType", "f64")
+    require_contract_value(binding, "linearMemoryBinding.elementByteLength", 8)
+    require_contract_value(binding, "linearMemoryBinding.scientificValidation", False)
+    require_contract_value(binding, "linearMemoryBinding.fullPhysicsValidation", False)
+    require_contract_value(binding, "linearMemoryBinding.fullFidelityMagnetarSimulation", False)
+
+    memory_import = get_nested_mapping(binding, ("memoryImport",))
+    require_contract_value(memory_import, "linearMemoryBinding.memoryImport.module", "env")
+    require_contract_value(memory_import, "linearMemoryBinding.memoryImport.name", "__linear_memory")
+    require_contract_value(memory_import, "linearMemoryBinding.memoryImport.byteOrder", "little-endian")
+    page_size = require_contract_int(memory_import, "linearMemoryBinding.memoryImport.pageSizeBytes")
+    minimum_pages = require_contract_int(memory_import, "linearMemoryBinding.memoryImport.minimumPages")
+    base_offset = require_contract_int(memory_import, "linearMemoryBinding.memoryImport.baseOffset")
+    total_byte_length = require_contract_int(memory_import, "linearMemoryBinding.memoryImport.totalByteLength")
+    alignment_bytes = require_contract_int(binding, "linearMemoryBinding.alignmentBytes")
+    element_byte_length = require_contract_int(binding, "linearMemoryBinding.elementByteLength")
+    if base_offset < 0 or total_byte_length <= 0:
+        raise RuntimeError("linearMemoryBinding memory range must be positive")
+    if base_offset + total_byte_length > page_size * minimum_pages:
+        raise RuntimeError("linearMemoryBinding range exceeds declared minimum memory pages")
+
+    tensors = binding.get("tensors")
+    if not isinstance(tensors, list) or not tensors:
+        raise RuntimeError("linearMemoryBinding.tensors must be a non-empty array")
+    tensor_descriptors = get_nested_mapping(contract, ("tensorDescriptors",))
+    expected_ids = list(contract.get("inputTensorIds", [])) + list(contract.get("outputTensorIds", []))
+    if [tensor.get("id") for tensor in tensors if isinstance(tensor, dict)] != expected_ids:
+        raise RuntimeError("linearMemoryBinding.tensors must follow contract input/output tensor order")
+
+    ranges: list[tuple[int, int, str]] = []
+    max_end = base_offset
+    for tensor in tensors:
+        if not isinstance(tensor, dict):
+            raise RuntimeError("linearMemoryBinding tensor entries must be objects")
+        tensor_id = str(tensor.get("id"))
+        descriptor = get_nested_mapping(tensor_descriptors, (tensor_id,))
+        if not descriptor:
+            raise RuntimeError(f"linearMemoryBinding tensor {tensor_id!r} lacks a tensorDescriptor")
+        require_contract_value(tensor, f"linearMemoryBinding.tensors.{tensor_id}.dtype", "f64")
+        require_contract_value(tensor, f"linearMemoryBinding.tensors.{tensor_id}.layout", "dense-row-major")
+        require_contract_value(tensor, f"linearMemoryBinding.tensors.{tensor_id}.direction", descriptor.get("direction"))
+        require_contract_value(tensor, f"linearMemoryBinding.tensors.{tensor_id}.shape", descriptor.get("shape"))
+        require_contract_value(tensor, f"linearMemoryBinding.tensors.{tensor_id}.byteLength", descriptor.get("byteLength"))
+        require_contract_value(
+            tensor,
+            f"linearMemoryBinding.tensors.{tensor_id}.elementCount",
+            descriptor.get("componentCount"),
+        )
+        require_contract_value(tensor, f"linearMemoryBinding.tensors.{tensor_id}.consumedByEntryExport", False)
+        byte_offset = require_contract_int(tensor, f"linearMemoryBinding.tensors.{tensor_id}.byteOffset")
+        byte_length = require_contract_int(tensor, f"linearMemoryBinding.tensors.{tensor_id}.byteLength")
+        element_offset = require_contract_int(tensor, f"linearMemoryBinding.tensors.{tensor_id}.elementOffset")
+        element_count = require_contract_int(tensor, f"linearMemoryBinding.tensors.{tensor_id}.elementCount")
+        if byte_offset % alignment_bytes != 0:
+            raise RuntimeError(f"linearMemoryBinding tensor {tensor_id!r} byteOffset is not aligned")
+        if byte_offset // element_byte_length != element_offset:
+            raise RuntimeError(f"linearMemoryBinding tensor {tensor_id!r} elementOffset is inconsistent")
+        if byte_length != element_count * element_byte_length:
+            raise RuntimeError(f"linearMemoryBinding tensor {tensor_id!r} byteLength is inconsistent")
+        end = byte_offset + byte_length
+        if byte_offset < base_offset or end > base_offset + total_byte_length:
+            raise RuntimeError(f"linearMemoryBinding tensor {tensor_id!r} is outside the declared memory range")
+        ranges.append((byte_offset, end, tensor_id))
+        max_end = max(max_end, end)
+
+    for previous, current in zip(sorted(ranges), sorted(ranges)[1:]):
+        if previous[1] > current[0]:
+            raise RuntimeError(f"linearMemoryBinding tensor {previous[2]!r} overlaps {current[2]!r}")
+    if max_end - base_offset != total_byte_length:
+        raise RuntimeError("linearMemoryBinding.memoryImport.totalByteLength does not cover tensor ranges exactly")
+
+    smoke_binding = get_nested_mapping(binding, ("smokeBinding",))
+    require_contract_value(smoke_binding, "linearMemoryBinding.smokeBinding.status", "host-layout-smoke-passed")
+    require_contract_value(smoke_binding, "linearMemoryBinding.smokeBinding.scientificValidation", False)
+
+
+def validate_closure_tensor_runtime_contract(artifact: dict[str, object]) -> None:
+    descriptor_binding = get_nested_mapping(
+        artifact,
+        ("validation", "closureDescriptor", "descriptorBinding"),
+    )
+    contract = get_nested_mapping(descriptor_binding, ("closureTensorRuntimeContract",))
+    if not contract:
+        return
+
+    require_contract_value(contract, "closureTensorRuntimeContract.runtimeStatus", "declared-not-executed")
+    require_contract_value(contract, "closureTensorRuntimeContract.scientificValidation", False)
+    require_contract_value(contract, "closureTensorRuntimeContract.fullPhysicsValidation", False)
+    validate_linear_memory_binding(contract)
+
+    if "contractHash" in contract:
+        expected_hash = compute_compact_contract_hash(contract)
+        if contract.get("contractHash") != expected_hash:
+            raise RuntimeError(
+                "closureTensorRuntimeContract.contractHash must match "
+                f"canonical-json-without-contractHash; expected {expected_hash}"
+            )
+
+
 def validate_production_handler_boundary(artifact: dict[str, object]) -> None:
     descriptor_binding = get_nested_mapping(
         artifact,
@@ -651,6 +785,30 @@ def validate_production_handler_boundary(artifact: dict[str, object]) -> None:
     host_imports = get_nested_mapping(boundary, ("hostImports",))
     require_production_handler_boundary_value(host_imports, "required", validity.get("requiresHostImports"))
     require_production_handler_boundary_value(host_imports, "factory", "createEshkolHostImportObject")
+
+    tensor_memory_binding = get_nested_mapping(boundary, ("tensorMemoryBinding",))
+    if tensor_memory_binding:
+        runtime_binding = get_nested_mapping(runtime_contract, ("linearMemoryBinding",))
+        require_production_handler_boundary_value(
+            tensor_memory_binding,
+            "source",
+            "validation.closureDescriptor.descriptorBinding.closureTensorRuntimeContract.linearMemoryBinding",
+        )
+        require_production_handler_boundary_value(
+            tensor_memory_binding,
+            "status",
+            runtime_binding.get("status"),
+        )
+        require_production_handler_boundary_value(
+            tensor_memory_binding,
+            "executionClaim",
+            runtime_binding.get("executionClaim"),
+        )
+        require_production_handler_boundary_value(
+            tensor_memory_binding,
+            "entryExportConsumesOffsets",
+            False,
+        )
 
 
 def validate_source_contracts(source_contracts: list[dict[str, object]], artifact: dict[str, object]) -> None:
@@ -970,6 +1128,7 @@ def build_artifact(
     )
     validate_source_contracts(source_contracts, artifact)
     validate_production_handler_boundary(artifact)
+    validate_closure_tensor_runtime_contract(artifact)
     return artifact
 
 
