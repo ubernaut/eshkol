@@ -75,8 +75,8 @@ def validate_entry_export_offset_probe(binding: dict[str, object]) -> str | None
     probe = binding.get("entryExportOffsetProbe", {})
     if probe.get("schema") != "eshkol.ulg.tensor-entry-export-offset-probe.v0":
         return "magnetar entry export offset probe schema is wrong"
-    if probe.get("status") != "abi-blocked":
-        return "magnetar entry export offset probe overstates status"
+    if probe.get("status") != "runtime-smoke-passed":
+        return "magnetar entry export offset probe status is wrong"
     if probe.get("runtimeScope") != "deterministic-host-runtime-smoke-stubs":
         return "magnetar entry export offset probe runtime scope is wrong"
     if probe.get("entryExport") != "main":
@@ -89,10 +89,11 @@ def validate_entry_export_offset_probe(binding: dict[str, object]) -> str | None
         return "magnetar entry export offset probe host factory is wrong"
     if host_options.get("runtimeSmokeStubs") is not True:
         return "magnetar entry export offset probe did not require smoke stubs"
-    if host_options.get("stubScope") != "deterministic-instantiation-only":
+    if host_options.get("stubScope") != "deterministic-f64-linear-memory-smoke":
         return "magnetar entry export offset probe smoke stub scope is wrong"
+    if host_options.get("f64TensorMemoryImports") is not True:
+        return "magnetar entry export offset probe did not require f64 tensor memory imports"
     expected_attempts = [
-        ("zero-runtime-entry-args", [0, 0]),
         ("declared-input-byte-offsets", [131072, 131136]),
     ]
     attempts = probe.get("attemptedEntryArgs", [])
@@ -103,18 +104,30 @@ def validate_entry_export_offset_probe(binding: dict[str, object]) -> str | None
             return "magnetar entry export offset probe attempted args are wrong"
         if attempt.get("expectedEntryResult") != 0:
             return "magnetar entry export offset probe expected result is wrong"
-    if probe.get("observedStdoutInvariantAcrossArgs") is not True:
-        return "magnetar entry export offset probe stdout invariant was not recorded"
-    if probe.get("changedBytesInDeclaredTensorRange") != 0:
-        return "magnetar entry export offset probe changed tensor range"
-    if probe.get("outputTensorsProducedByEntryExport") is not False:
-        return "magnetar entry export offset probe overstates output production"
-    if probe.get("blocker") != (
-        "main-export-accepts-two-i32-runtime-args-but-does-not-read-or-write-host-managed-tensor-offsets"
-    ):
+    if probe.get("observedStdoutInvariantAcrossArgs") is not False:
+        return "magnetar entry export offset probe stdout invariant is wrong"
+    if probe.get("changedBytesInDeclaredTensorRange") != 64:
+        return "magnetar entry export offset probe changed tensor byte count is wrong"
+    if probe.get("outputTensorsProducedByEntryExport") is not True:
+        return "magnetar entry export offset probe did not record output production"
+    expected_output_tensors = probe.get("expectedOutputTensors", {})
+    if expected_output_tensors.get("magnetar-closure-update") != [
+        0.010900000000000002,
+        -0.0092,
+        0.00062,
+        -0.00046000000000000007,
+        0.0044,
+        -0.00020000000000000017,
+        0.0001,
+        0,
+    ]:
+        return "magnetar entry export offset probe expected update tensor is wrong"
+    if expected_output_tensors.get("closure-residual") != [0.10800000000000001]:
+        return "magnetar entry export offset probe expected residual tensor is wrong"
+    if probe.get("blocker") != "none-for-deterministic-runtime-smoke-production-physics-unvalidated":
         return "magnetar entry export offset probe blocker is wrong"
-    if probe.get("entryExportConsumesOffsets") is not False:
-        return "magnetar entry export offset probe overstates offset consumption"
+    if probe.get("entryExportConsumesOffsets") is not True:
+        return "magnetar entry export offset probe did not record offset consumption"
     if probe.get("scientificValidation") is not False or probe.get("fullPhysicsValidation") is not False:
         return "magnetar entry export offset probe overstates physics validation"
     return None
@@ -124,14 +137,14 @@ def validate_linear_memory_binding(contract: dict[str, object]) -> str | None:
     binding = contract.get("linearMemoryBinding", {})
     if binding.get("schema") != "eshkol.ulg.tensor-linear-memory-binding.v0":
         return "magnetar linear memory binding schema is wrong"
-    if binding.get("status") != "host-layout-smoke-bound-not-consumed":
-        return "magnetar linear memory binding overstates status"
-    if binding.get("runtimeStatus") != "host-layout-smoke-only":
+    if binding.get("status") != "entry-export-runtime-smoke-passed":
+        return "magnetar linear memory binding status is wrong"
+    if binding.get("runtimeStatus") != "deterministic-host-runtime-smoke-executed":
         return "magnetar linear memory binding runtime status is wrong"
-    if binding.get("executionClaim") != "tensor-buffer-layout-only":
+    if binding.get("executionClaim") != "deterministic-tensor-runtime-smoke-only":
         return "magnetar linear memory binding execution claim is wrong"
-    if binding.get("entryExportConsumesOffsets") is not False:
-        return "magnetar linear memory binding overstates entry export consumption"
+    if binding.get("entryExportConsumesOffsets") is not True:
+        return "magnetar linear memory binding did not record entry export consumption"
     if binding.get("scientificValidation") is not False or binding.get("fullPhysicsValidation") is not False:
         return "magnetar linear memory binding overstates physics validation"
     memory_import = binding.get("memoryImport", {})
@@ -178,8 +191,8 @@ def validate_linear_memory_binding(contract: dict[str, object]) -> str | None:
             return f"magnetar linear memory {tensor_id} byte range is wrong"
         if tensor.get("elementOffset") != element_offset or tensor.get("elementCount") != element_count:
             return f"magnetar linear memory {tensor_id} element range is wrong"
-        if tensor.get("consumedByEntryExport") is not False:
-            return f"magnetar linear memory {tensor_id} overstates entry export consumption"
+        if tensor.get("consumedByEntryExport") is not True:
+            return f"magnetar linear memory {tensor_id} did not record entry export consumption"
         if descriptor.get("byteLength") != byte_length or descriptor.get("componentCount") != element_count:
             return f"magnetar linear memory {tensor_id} diverges from tensor descriptor"
         occupied.append((byte_offset, byte_offset + byte_length, tensor_id))
@@ -192,10 +205,12 @@ def validate_linear_memory_binding(contract: dict[str, object]) -> str | None:
     if probe_error:
         return probe_error
     smoke_binding = binding.get("smokeBinding", {})
-    if smoke_binding.get("status") != "host-layout-smoke-passed":
+    if smoke_binding.get("status") != "entry-export-runtime-smoke-passed":
         return "magnetar linear memory smoke binding status is wrong"
-    if smoke_binding.get("outputInitialization") != "host-smoke-only-not-entry-export-produced":
+    if smoke_binding.get("outputInitialization") != "entry-export-produced":
         return "magnetar linear memory smoke output initialization is wrong"
+    if smoke_binding.get("entryExportConsumesOffsets") is not True:
+        return "magnetar linear memory smoke binding did not record entry export consumption"
     if smoke_binding.get("scientificValidation") is not False:
         return "magnetar linear memory smoke binding overstates scientific validation"
     return None
@@ -275,8 +290,8 @@ def validate_artifact(artifact: dict[str, object], source_path: Path) -> str | N
         return "magnetar residual output id is wrong"
 
     validation = artifact.get("validation", {})
-    if validation.get("status") != "descriptor-only":
-        return "magnetar fixture validation status is not descriptor-only"
+    if validation.get("status") != "runtime-smoke":
+        return "magnetar fixture validation status is not runtime-smoke"
     output_semantics = validation.get("outputSemantics", {})
     if output_semantics.get("schema") != "eshkol.ulg.closure-output-semantics.v0":
         return "magnetar runtime-smoke output semantics schema is wrong"
@@ -288,16 +303,16 @@ def validate_artifact(artifact: dict[str, object], source_path: Path) -> str | N
         return "magnetar runtime-smoke output semantics overstates scientific validation"
     if output_semantics.get("entryExport") != "main":
         return "magnetar runtime-smoke entry export is wrong"
-    if output_semantics.get("entryArgs") != [0, 0]:
+    if output_semantics.get("entryArgs") != [131072, 131136]:
         return "magnetar runtime-smoke entry args are wrong"
     if output_semantics.get("expectedEntryResult") != 0:
         return "magnetar runtime-smoke expected entry result is wrong"
     stdout = output_semantics.get("stdout", {})
-    if stdout.get("expectedText") != "1048560\n10485441048528\n":
+    if stdout.get("expectedText") != "":
         return "magnetar runtime-smoke expected stdout text is wrong"
-    if stdout.get("sha256") != "sha256:34a23605b7cacbeb83ef3391ae049c0bbcf38651b552eb9630eeca2165ca5768":
+    if stdout.get("sha256") != "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855":
         return "magnetar runtime-smoke stdout hash is wrong"
-    if stdout.get("byteLength") != 23:
+    if stdout.get("byteLength") != 0:
         return "magnetar runtime-smoke stdout byte length is wrong"
     descriptor = validation.get("closureDescriptor", {})
     if descriptor.get("schema") != "eshkol.ulg.magnetar-closure-descriptor.v0":
@@ -522,21 +537,18 @@ def validate_artifact(artifact: dict[str, object], source_path: Path) -> str | N
         "validation.closureDescriptor.descriptorBinding.closureTensorRuntimeContract.linearMemoryBinding"
     ):
         return "magnetar production handler boundary tensor memory binding source is wrong"
-    if tensor_memory_binding.get("status") != "host-layout-smoke-bound-not-consumed":
+    if tensor_memory_binding.get("status") != "entry-export-runtime-smoke-passed":
         return "magnetar production handler boundary tensor memory binding status is wrong"
-    if tensor_memory_binding.get("executionClaim") != "tensor-buffer-layout-only":
+    if tensor_memory_binding.get("executionClaim") != "deterministic-tensor-runtime-smoke-only":
         return "magnetar production handler boundary tensor memory binding claim is wrong"
-    if tensor_memory_binding.get("entryExportConsumesOffsets") is not False:
-        return "magnetar production handler boundary overstates tensor entry consumption"
-    if production_boundary.get("allowedExecutionClaims") != ["metadata-and-smoke-output-only"]:
+    if tensor_memory_binding.get("entryExportConsumesOffsets") is not True:
+        return "magnetar production handler boundary did not record tensor entry consumption"
+    if production_boundary.get("allowedExecutionClaims") != ["deterministic-tensor-runtime-smoke-only"]:
         return "magnetar production handler boundary execution claim allowlist is wrong"
     production_blockers = set(production_boundary.get("blockers", []))
     required_production_blockers = {
         "production-magnetar-handler-not-implemented",
-        "wasm-tensor-memory-binding-not-executed",
-        "wasm-entry-export-does-not-consume-tensor-offsets",
-        "wasm-main-export-offset-args-leave-declared-tensor-range-unchanged",
-        "host-imports-require-runtime-smoke-stubs-for-magnetar-fixture",
+        "host-imports-are-deterministic-runtime-smoke-stubs-not-production",
         "full-physics-validation-not-run",
     }
     if not required_production_blockers.issubset(production_blockers):
@@ -558,7 +570,7 @@ def validate_artifact(artifact: dict[str, object], source_path: Path) -> str | N
         return "magnetar tensor runtime contract status is wrong"
     if tensor_runtime_contract.get("runtimeAbi") != "wasm32-unknown-unknown:eshkol-host-imports-smoke-v0":
         return "magnetar tensor runtime ABI is wrong"
-    if tensor_runtime_contract.get("executionClaim") != "metadata-and-smoke-output-only":
+    if tensor_runtime_contract.get("executionClaim") != "deterministic-tensor-runtime-smoke-only":
         return "magnetar tensor runtime execution claim is wrong"
     if tensor_runtime_contract.get("entryExport") != "main":
         return "magnetar tensor runtime entry export is wrong"
@@ -601,19 +613,19 @@ def validate_artifact(artifact: dict[str, object], source_path: Path) -> str | N
     expected_contract_hash = compute_contract_hash(tensor_runtime_contract)
     if tensor_runtime_contract.get("contractHash") != expected_contract_hash:
         return "magnetar tensor runtime contract hash is wrong"
-    if tensor_runtime_contract.get("runtimeStatus") != "declared-not-executed":
-        return "magnetar tensor runtime contract overstates execution"
+    if tensor_runtime_contract.get("runtimeStatus") != "deterministic-runtime-smoke-executed":
+        return "magnetar tensor runtime contract runtime status is wrong"
     if tensor_runtime_contract.get("scientificValidation") is not False:
         return "magnetar tensor runtime contract overstates scientific validation"
     if tensor_runtime_contract.get("fullPhysicsValidation") is not False:
         return "magnetar tensor runtime contract overstates full physics validation"
     runtime_binding = descriptor_binding.get("runtimeBinding", {})
-    if runtime_binding.get("runtimeStatus") != "declared-not-executed":
-        return "magnetar runtime binding overstates execution"
-    if runtime_binding.get("linearMemoryBindingStatus") != "host-layout-smoke-bound-not-consumed":
+    if runtime_binding.get("runtimeStatus") != "deterministic-runtime-smoke-executed":
+        return "magnetar runtime binding runtime status is wrong"
+    if runtime_binding.get("linearMemoryBindingStatus") != "entry-export-runtime-smoke-passed":
         return "magnetar runtime binding linear memory status is wrong"
-    if runtime_binding.get("entryExportConsumesOffsets") is not False:
-        return "magnetar runtime binding overstates entry export consumption"
+    if runtime_binding.get("entryExportConsumesOffsets") is not True:
+        return "magnetar runtime binding did not record entry export consumption"
     if runtime_binding.get("derivativeStatus") != "declared-not-computed":
         return "magnetar runtime binding overstates derivative computation"
     if runtime_binding.get("scientificValidation") is not False:
@@ -824,7 +836,7 @@ def main(argv: list[str]) -> int:
         bad_linear_json = read_json(metadata)
         bad_linear_json["validation"]["closureDescriptor"]["descriptorBinding"]["closureTensorRuntimeContract"][
             "linearMemoryBinding"
-        ]["entryExportConsumesOffsets"] = True
+        ]["scientificValidation"] = True
         bad_linear_metadata.write_text(json.dumps(bad_linear_json), encoding="utf-8")
         bad_linear_bundle_dir = Path(tmp) / "bad-linear-bundle"
         bad_linear_result = run(
@@ -847,15 +859,15 @@ def main(argv: list[str]) -> int:
             ]
         )
         if bad_linear_result.returncode == 0:
-            return fail("magnetar linear memory entry-consumption overclaim was not rejected")
-        if "linearMemoryBinding.entryExportConsumesOffsets" not in bad_linear_result.stdout:
-            return fail("magnetar linear memory overclaim rejection did not name entryExportConsumesOffsets")
+            return fail("magnetar linear memory scientific-validation overclaim was not rejected")
+        if "linearMemoryBinding.scientificValidation" not in bad_linear_result.stdout:
+            return fail("magnetar linear memory overclaim rejection did not name scientificValidation")
 
         bad_probe_metadata = Path(tmp) / "bad_entry_export_offset_probe.ulg-metadata.json"
         bad_probe_json = read_json(metadata)
         bad_probe_json["validation"]["closureDescriptor"]["descriptorBinding"]["closureTensorRuntimeContract"][
             "linearMemoryBinding"
-        ]["entryExportOffsetProbe"]["entryExportConsumesOffsets"] = True
+        ]["entryExportOffsetProbe"]["fullPhysicsValidation"] = True
         bad_probe_metadata.write_text(json.dumps(bad_probe_json), encoding="utf-8")
         bad_probe_bundle_dir = Path(tmp) / "bad-probe-bundle"
         bad_probe_result = run(
@@ -878,9 +890,9 @@ def main(argv: list[str]) -> int:
             ]
         )
         if bad_probe_result.returncode == 0:
-            return fail("magnetar entry export offset probe overclaim was not rejected")
-        if "entryExportOffsetProbe.entryExportConsumesOffsets" not in bad_probe_result.stdout:
-            return fail("magnetar entry export offset probe rejection did not name entryExportConsumesOffsets")
+            return fail("magnetar entry export offset probe physics overclaim was not rejected")
+        if "entryExportOffsetProbe.fullPhysicsValidation" not in bad_probe_result.stdout:
+            return fail("magnetar entry export offset probe rejection did not name fullPhysicsValidation")
 
         bad_source = Path(tmp) / "bad_magnetar_closure.esk"
         bad_metadata = Path(tmp) / "magnetar_closure.ulg-metadata.json"

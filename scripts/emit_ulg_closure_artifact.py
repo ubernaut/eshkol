@@ -617,35 +617,35 @@ def validate_entry_export_offset_probe(binding: dict[str, object], execution: di
         "linearMemoryBinding.entryExportOffsetProbe.schema",
         "eshkol.ulg.tensor-entry-export-offset-probe.v0",
     )
-    require_contract_value(probe, "linearMemoryBinding.entryExportOffsetProbe.status", "abi-blocked")
+    require_contract_value(probe, "linearMemoryBinding.entryExportOffsetProbe.status", "runtime-smoke-passed")
     require_contract_value(
         probe,
         "linearMemoryBinding.entryExportOffsetProbe.runtimeScope",
         "deterministic-host-runtime-smoke-stubs",
     )
     require_contract_value(probe, "linearMemoryBinding.entryExportOffsetProbe.entryExport", execution.get("entryExport"))
-    require_contract_value(probe, "linearMemoryBinding.entryExportOffsetProbe.entryExportConsumesOffsets", False)
+    require_contract_value(probe, "linearMemoryBinding.entryExportOffsetProbe.entryExportConsumesOffsets", True)
     require_contract_value(probe, "linearMemoryBinding.entryExportOffsetProbe.scientificValidation", False)
     require_contract_value(probe, "linearMemoryBinding.entryExportOffsetProbe.fullPhysicsValidation", False)
     require_contract_value(
         probe,
         "linearMemoryBinding.entryExportOffsetProbe.observedStdoutInvariantAcrossArgs",
-        True,
-    )
-    require_contract_value(
-        probe,
-        "linearMemoryBinding.entryExportOffsetProbe.changedBytesInDeclaredTensorRange",
-        0,
-    )
-    require_contract_value(
-        probe,
-        "linearMemoryBinding.entryExportOffsetProbe.outputTensorsProducedByEntryExport",
         False,
     )
     require_contract_value(
         probe,
+        "linearMemoryBinding.entryExportOffsetProbe.changedBytesInDeclaredTensorRange",
+        64,
+    )
+    require_contract_value(
+        probe,
+        "linearMemoryBinding.entryExportOffsetProbe.outputTensorsProducedByEntryExport",
+        True,
+    )
+    require_contract_value(
+        probe,
         "linearMemoryBinding.entryExportOffsetProbe.blocker",
-        "main-export-accepts-two-i32-runtime-args-but-does-not-read-or-write-host-managed-tensor-offsets",
+        "none-for-deterministic-runtime-smoke-production-physics-unvalidated",
     )
 
     signature = get_nested_mapping(probe, ("entrySignature",))
@@ -675,16 +675,20 @@ def validate_entry_export_offset_probe(binding: dict[str, object], execution: di
     require_contract_value(
         host_options,
         "linearMemoryBinding.entryExportOffsetProbe.hostImportOptions.stubScope",
-        "deterministic-instantiation-only",
+        "deterministic-f64-linear-memory-smoke",
+    )
+    require_contract_value(
+        host_options,
+        "linearMemoryBinding.entryExportOffsetProbe.hostImportOptions.f64TensorMemoryImports",
+        True,
     )
 
     attempted_args = probe.get("attemptedEntryArgs")
     expected_attempts = [
-        ("zero-runtime-entry-args", [0, 0]),
         ("declared-input-byte-offsets", [131072, 131136]),
     ]
     if not isinstance(attempted_args, list) or len(attempted_args) != len(expected_attempts):
-        raise RuntimeError("linearMemoryBinding.entryExportOffsetProbe.attemptedEntryArgs must name both smoke calls")
+        raise RuntimeError("linearMemoryBinding.entryExportOffsetProbe.attemptedEntryArgs must name the declared-offset smoke call")
     for attempt, (label, values) in zip(attempted_args, expected_attempts):
         if not isinstance(attempt, dict):
             raise RuntimeError("linearMemoryBinding.entryExportOffsetProbe.attemptedEntryArgs entries must be objects")
@@ -703,10 +707,10 @@ def validate_linear_memory_binding(contract: dict[str, object], execution: dict[
         return
 
     require_contract_value(binding, "linearMemoryBinding.schema", "eshkol.ulg.tensor-linear-memory-binding.v0")
-    require_contract_value(binding, "linearMemoryBinding.status", "host-layout-smoke-bound-not-consumed")
-    require_contract_value(binding, "linearMemoryBinding.runtimeStatus", "host-layout-smoke-only")
-    require_contract_value(binding, "linearMemoryBinding.executionClaim", "tensor-buffer-layout-only")
-    require_contract_value(binding, "linearMemoryBinding.entryExportConsumesOffsets", False)
+    require_contract_value(binding, "linearMemoryBinding.status", "entry-export-runtime-smoke-passed")
+    require_contract_value(binding, "linearMemoryBinding.runtimeStatus", "deterministic-host-runtime-smoke-executed")
+    require_contract_value(binding, "linearMemoryBinding.executionClaim", "deterministic-tensor-runtime-smoke-only")
+    require_contract_value(binding, "linearMemoryBinding.entryExportConsumesOffsets", True)
     require_contract_value(binding, "linearMemoryBinding.elementType", "f64")
     require_contract_value(binding, "linearMemoryBinding.elementByteLength", 8)
     require_contract_value(binding, "linearMemoryBinding.scientificValidation", False)
@@ -755,7 +759,7 @@ def validate_linear_memory_binding(contract: dict[str, object], execution: dict[
             f"linearMemoryBinding.tensors.{tensor_id}.elementCount",
             descriptor.get("componentCount"),
         )
-        require_contract_value(tensor, f"linearMemoryBinding.tensors.{tensor_id}.consumedByEntryExport", False)
+        require_contract_value(tensor, f"linearMemoryBinding.tensors.{tensor_id}.consumedByEntryExport", True)
         byte_offset = require_contract_int(tensor, f"linearMemoryBinding.tensors.{tensor_id}.byteOffset")
         byte_length = require_contract_int(tensor, f"linearMemoryBinding.tensors.{tensor_id}.byteLength")
         element_offset = require_contract_int(tensor, f"linearMemoryBinding.tensors.{tensor_id}.elementOffset")
@@ -779,7 +783,9 @@ def validate_linear_memory_binding(contract: dict[str, object], execution: dict[
         raise RuntimeError("linearMemoryBinding.memoryImport.totalByteLength does not cover tensor ranges exactly")
 
     smoke_binding = get_nested_mapping(binding, ("smokeBinding",))
-    require_contract_value(smoke_binding, "linearMemoryBinding.smokeBinding.status", "host-layout-smoke-passed")
+    require_contract_value(smoke_binding, "linearMemoryBinding.smokeBinding.status", "entry-export-runtime-smoke-passed")
+    require_contract_value(smoke_binding, "linearMemoryBinding.smokeBinding.outputInitialization", "entry-export-produced")
+    require_contract_value(smoke_binding, "linearMemoryBinding.smokeBinding.entryExportConsumesOffsets", True)
     require_contract_value(smoke_binding, "linearMemoryBinding.smokeBinding.scientificValidation", False)
     validate_entry_export_offset_probe(binding, execution)
 
@@ -793,7 +799,7 @@ def validate_closure_tensor_runtime_contract(artifact: dict[str, object]) -> Non
     if not contract:
         return
 
-    require_contract_value(contract, "closureTensorRuntimeContract.runtimeStatus", "declared-not-executed")
+    require_contract_value(contract, "closureTensorRuntimeContract.runtimeStatus", "deterministic-runtime-smoke-executed")
     require_contract_value(contract, "closureTensorRuntimeContract.scientificValidation", False)
     require_contract_value(contract, "closureTensorRuntimeContract.fullPhysicsValidation", False)
     execution = get_nested_mapping(artifact, ("execution",))
@@ -849,10 +855,10 @@ def validate_production_handler_boundary(artifact: dict[str, object]) -> None:
     )
 
     allowed_claims = boundary.get("allowedExecutionClaims")
-    if allowed_claims != ["metadata-and-smoke-output-only"]:
+    if allowed_claims != ["deterministic-tensor-runtime-smoke-only"]:
         raise RuntimeError(
             "productionHandlerBoundary.allowedExecutionClaims must be "
-            "['metadata-and-smoke-output-only']"
+            "['deterministic-tensor-runtime-smoke-only']"
         )
     if runtime_contract.get("executionClaim") not in allowed_claims:
         raise RuntimeError("productionHandlerBoundary.allowedExecutionClaims excludes runtime executionClaim")
@@ -860,13 +866,13 @@ def validate_production_handler_boundary(artifact: dict[str, object]) -> None:
     blockers = boundary.get("blockers")
     required_blockers = {
         "production-magnetar-handler-not-implemented",
-        "wasm-tensor-memory-binding-not-executed",
+        "host-imports-are-deterministic-runtime-smoke-stubs-not-production",
         "full-physics-validation-not-run",
     }
     if not isinstance(blockers, list) or not required_blockers.issubset(set(blockers)):
         raise RuntimeError(
             "productionHandlerBoundary.blockers must include production handler, "
-            "WASM tensor binding, and full-physics validation blockers"
+            "runtime-smoke host-import, and full-physics validation blockers"
         )
 
     module_ref = get_nested_mapping(boundary, ("moduleRef",))
@@ -899,7 +905,7 @@ def validate_production_handler_boundary(artifact: dict[str, object]) -> None:
         require_production_handler_boundary_value(
             tensor_memory_binding,
             "entryExportConsumesOffsets",
-            False,
+            True,
         )
 
 
@@ -1074,9 +1080,18 @@ def find_default_eshkol_run(repo_root: Path) -> Path | None:
     return None
 
 
-def choose_entry_export(exports: list[dict[str, object]]) -> str | None:
+def choose_entry_export(
+    exports: list[dict[str, object]],
+    required_exports: list[str],
+) -> str | None:
     export_names = {str(item["name"]) for item in exports}
-    for candidate in ("_eshkol_main", "scheme_main", "main"):
+    function_export_names = {
+        str(item["name"]) for item in exports if item.get("kind") == "function"
+    }
+    for candidate in required_exports:
+        if candidate in function_export_names:
+            return candidate
+    for candidate in ("main", "_eshkol_main", "scheme_main"):
         if candidate in export_names:
             return candidate
     for item in exports:
@@ -1139,7 +1154,7 @@ def build_artifact(
     method_hash = hashlib.sha256(method_material).hexdigest()
     resolved_closure_id = closure_id or f"eshkol:{method_hash[:16]}"
     module_url = relative_url(wasm_path, artifact_path.parent)
-    entry_export = choose_entry_export(exports)
+    entry_export = choose_entry_export(exports, required_exports)
     entry_signature = next(
         (
             item.get("signature")

@@ -29,8 +29,8 @@
     if (linearMemoryBinding.schema !== "eshkol.ulg.tensor-linear-memory-binding.v0") {
       throw new Error("linearMemoryBinding schema is not supported");
     }
-    if (linearMemoryBinding.entryExportConsumesOffsets !== false) {
-      throw new Error("linearMemoryBinding must not claim entry-export consumption");
+    if (typeof linearMemoryBinding.entryExportConsumesOffsets !== "boolean") {
+      throw new Error("linearMemoryBinding entry-export consumption must be declared");
     }
     if (linearMemoryBinding.scientificValidation !== false || linearMemoryBinding.fullPhysicsValidation !== false) {
       throw new Error("linearMemoryBinding must not claim physics validation");
@@ -73,8 +73,8 @@
       if (spec.dtype !== "f64") {
         throw new Error(`${spec.id} must use f64 dtype`);
       }
-      if (spec.consumedByEntryExport !== false) {
-        throw new Error(`${spec.id} must not claim entry-export consumption`);
+      if (typeof spec.consumedByEntryExport !== "boolean") {
+        throw new Error(`${spec.id} must declare entry-export consumption`);
       }
       assertInteger(spec.byteOffset, `${spec.id}.byteOffset`);
       assertInteger(spec.byteLength, `${spec.id}.byteLength`);
@@ -193,6 +193,8 @@
         return allocateBytes(16);
       },
       arena_tagged_cons_set_ptr: stub("arena_tagged_cons_set_ptr", undefined),
+      arena_tagged_cons_set_int64: stub("arena_tagged_cons_set_int64", undefined),
+      arena_tagged_cons_set_double: stub("arena_tagged_cons_set_double", undefined),
       arena_tagged_cons_set_null: stub("arena_tagged_cons_set_null", undefined),
       eshkol_lambda_registry_add: stub("eshkol_lambda_registry_add", undefined),
     });
@@ -217,6 +219,17 @@
       if (typeof options.onChar === "function") options.onChar(text, charCode);
       return charCode;
     };
+    const assertMemoryRange = (offset, byteLength, label) => {
+      const numericOffset = Number(offset);
+      if (!Number.isInteger(numericOffset) || numericOffset < 0) {
+        throw new Error(`${label} offset must be a non-negative integer`);
+      }
+      if (numericOffset + byteLength > memory.buffer.byteLength) {
+        throw new Error(`${label} exceeds linear memory`);
+      }
+      return numericOffset;
+    };
+    const dataView = () => new DataView(memory.buffer);
 
     const env = {
       __linear_memory: memory,
@@ -240,6 +253,15 @@
       fputc: (charCode, fp) => {
         record("fputc", [charCode, fp]);
         return writeChar(charCode);
+      },
+      ulg_read_f64: (offset) => {
+        record("ulg_read_f64", [offset]);
+        return dataView().getFloat64(assertMemoryRange(offset, 8, "ulg_read_f64"), true);
+      },
+      ulg_write_f64: (offset, value) => {
+        record("ulg_write_f64", [offset, value]);
+        dataView().setFloat64(assertMemoryRange(offset, 8, "ulg_write_f64"), Number(value), true);
+        return 0;
       },
     };
     if (options.runtimeSmokeStubs === true) {

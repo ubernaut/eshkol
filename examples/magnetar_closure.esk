@@ -1,19 +1,50 @@
 ;; Magnetar closure fixture for ULG artifact export.
 ;;
-;; This is intentionally a deterministic descriptor-bearing smoke, not a
-;; magnetar physics solver. The sibling metadata JSON carries the typed closure
+;; This is intentionally a deterministic tensor ABI smoke, not a magnetar
+;; physics solver. The sibling metadata JSON carries the typed closure
 ;; descriptor that downstream ULG/MoonLab import work can validate.
 ;; @define-ulg-closure schema=eshkol.ulg.define-ulg-closure-source.v0 closureKind=magnetar-closure-descriptor-fixture entryExport=main tensorRuntimeContract=eshkol:magnetar-closure-tensor-runtime-contract:v0 metadataPath=magnetar_closure.ulg-metadata.json scientificValidation=false fullPhysicsValidation=false
+
+(extern double ulg-read-f64 i32 :real ulg_read_f64)
+(extern i32 ulg-write-f64 i32 double :real ulg_write_f64)
 
 (define density-seed 42)
 (define pressure-seed 13)
 (define magnetic-seed 5)
 
-(define (magnetar-closure-step density pressure magnetic)
-  (- (+ density pressure) magnetic))
-
 (define (magnetar-closure-checksum)
-  (magnetar-closure-step density-seed pressure-seed magnetic-seed))
+  (- (+ density-seed pressure-seed) magnetic-seed))
 
-(display "magnetar-closure-fixture") (newline)
-(display "checksum: ") (display (magnetar-closure-checksum)) (newline)
+(define (tensor-f64 base index)
+  (ulg-read-f64 (+ base (* index 8))))
+
+(define (write-tensor-f64 base index value)
+  (ulg-write-f64 (+ base (* index 8)) value))
+
+(define (main state-offset control-offset)
+  (let* ((radius (tensor-f64 state-offset 0))
+         (density (tensor-f64 state-offset 1))
+         (pressure (tensor-f64 state-offset 2))
+         (magnetic (tensor-f64 state-offset 3))
+         (temperature (tensor-f64 state-offset 4))
+         (alpha (tensor-f64 state-offset 5))
+         (beta (tensor-f64 state-offset 6))
+         (phase (tensor-f64 state-offset 7))
+         (dt (tensor-f64 control-offset 0))
+         (dx (tensor-f64 control-offset 1))
+         (coupling (tensor-f64 control-offset 2))
+         (damping (tensor-f64 control-offset 3))
+         (update-offset (+ control-offset 32))
+         (residual-offset (+ control-offset 96)))
+    (begin
+      (write-tensor-f64 update-offset 0 (* dt (+ density pressure)))
+      (write-tensor-f64 update-offset 1 (- 0.0 (* dt magnetic)))
+      (write-tensor-f64 update-offset 2 (* dt (* coupling pressure)))
+      (write-tensor-f64 update-offset 3 (- 0.0 (* dt (* damping magnetic))))
+      (write-tensor-f64 update-offset 4 (* dt temperature))
+      (write-tensor-f64 update-offset 5 (* dt (- alpha 1.0)))
+      (write-tensor-f64 update-offset 6 (* dt beta))
+      (write-tensor-f64 update-offset 7 (* dt (+ phase (* 0.0 radius) (* 0.0 dx))))
+      (write-tensor-f64 residual-offset 0 (+ (* damping magnetic) (* coupling pressure)))
+      (magnetar-closure-checksum)
+      0)))
