@@ -3473,8 +3473,11 @@ public:
                     }
                 }
 
-                // Step 5: Call scheme_main
-                Value* result = builder->CreateCall(user_main);
+                // Step 5: Call scheme_main, forwarding the exported main ABI args
+                // as tagged integers when the user-defined main declares them.
+                std::vector<Value*> scheme_main_args =
+                    buildSchemeMainWrapperArgs(user_main, argc_val, argv_val);
+                Value* result = builder->CreateCall(user_main, scheme_main_args);
                 Value* result_int64 = unpackInt64FromTaggedValue(result);
 
                 // Step 6: Leave the runtime-owned global arena alive.
@@ -5667,8 +5670,11 @@ private:
                 eshkol_debug("Initialized lambda registry (no lambdas case)");
             }
 
-            // Call scheme_main
-            Value* result = builder->CreateCall(main_func);
+            // Call scheme_main, forwarding the exported main ABI args as tagged
+            // integers when the user-defined main declares them.
+            std::vector<Value*> scheme_main_args =
+                buildSchemeMainWrapperArgs(main_func, argc_val, argv_val);
+            Value* result = builder->CreateCall(main_func, scheme_main_args);
             
             // CRITICAL FIX: scheme_main returns tagged_value, need to unpack to int64 first
             Value* result_int64 = unpackInt64FromTaggedValue(result);
@@ -7178,6 +7184,37 @@ private:
     // MIGRATED: Delegates to TaggedValueCodegen
     Value* packNullToTaggedValue() {
         return tagged_->packNull();
+    }
+
+    std::vector<Value*> buildSchemeMainWrapperArgs(
+        Function* scheme_main,
+        Value* argc_val,
+        Value* argv_val
+    ) {
+        std::vector<Value*> args;
+        if (!scheme_main) return args;
+
+        FunctionType* scheme_main_type = scheme_main->getFunctionType();
+        args.reserve(scheme_main_type->getNumParams());
+        for (unsigned index = 0; index < scheme_main_type->getNumParams(); index++) {
+            Type* expected_type = scheme_main_type->getParamType(index);
+            if (expected_type != tagged_value_type) {
+                args.push_back(UndefValue::get(expected_type));
+                continue;
+            }
+
+            if (index == 0) {
+                Value* argc_i64 = builder->CreateSExtOrTrunc(argc_val, int64_type, "scheme_main_argc_i64");
+                args.push_back(packInt64ToTaggedValue(argc_i64, true));
+            } else if (index == 1) {
+                Value* argv_int = builder->CreatePtrToInt(argv_val, intptr_type, "scheme_main_argv_int");
+                Value* argv_i64 = builder->CreateZExtOrTrunc(argv_int, int64_type, "scheme_main_argv_i64");
+                args.push_back(packInt64ToTaggedValue(argv_i64, true));
+            } else {
+                args.push_back(packNullToTaggedValue());
+            }
+        }
+        return args;
     }
 
     // Ensure a value is in tagged format

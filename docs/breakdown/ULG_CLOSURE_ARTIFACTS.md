@@ -128,7 +128,7 @@ Eshkol also carries a bounded magnetar-oriented fixture that advances the ULG
 closure path beyond hello-only smoke without claiming scientific closure. The
 source stays deterministic and simple, while the sibling metadata file declares
 typed magnetar input/output tensors, a derivative placeholder, uncertainty, and
-descriptor-only validation:
+deterministic runtime-smoke validation:
 
 ```bash
 scripts/export_ulg_closure_bundle.py \
@@ -163,12 +163,12 @@ tensor-runtime contract ids, and it records explicit `provenance.sourceSha256`
 and `provenance.wasmSha256` hashes.
 
 The metadata also carries non-scientific runtime-smoke output semantics for the
-current staged WASM: `entryExport = "main"`, `entryArgs = [0, 0]`,
-`expectedEntryResult = 0`,
-`stdout.expectedText = "1048560\n10485441048528\n"`, stdout hash
-`sha256:34a23605b7cacbeb83ef3391ae049c0bbcf38651b552eb9630eeca2165ca5768`,
-and `stdout.byteLength = 23`. PeerCompute can use that to validate the browser
-host-import smoke path, but it is not a magnetar closure physics validation.
+current staged WASM: `entryExport = "main"`, `entryArgs = [131072, 131136]`,
+`expectedEntryResult = 0`, empty stdout, stdout hash
+`sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855`,
+and `stdout.byteLength = 0`. PeerCompute can use that to validate the browser
+host-import tensor ABI path, but it is not a magnetar closure physics
+validation.
 
 The descriptor also carries
 `validation.closureDescriptor.descriptorBinding.schema =
@@ -180,8 +180,8 @@ PeerCompute `peercompute.ulg.handoff-service-envelope.v0` relay wrapper, the
 normalized four-family magnetar reference suite
 (`sha256:7d4e6372e49689d2202914e210af84d19d776dc6fbc5b7e08b19cbedfb71b455`),
 MoonLab closure-surface sample ids, and the reduced PeerCompute product-topology
-binding. Runtime execution and derivative production remain
-`declared-not-executed` / `declared-not-computed`.
+binding. The production handler remains `declared-not-executed`, and derivative
+production remains `declared-not-computed`.
 
 For an already-built module, pass the `.wasm` file instead:
 
@@ -276,11 +276,10 @@ The generated artifact includes the ULG closure schema's required fields:
   `scientificValidation = false`. PeerCompute can use this to validate the
   runtime smoke output without treating the closure as magnetar physics.
 - The staged magnetar descriptor fixture uses the same output-semantics schema
-  for host-runtime smoke evidence with stdout text
-  `"1048560\n10485441048528\n"`, stdout hash
-  `sha256:34a23605b7cacbeb83ef3391ae049c0bbcf38651b552eb9630eeca2165ca5768`,
-  and byte length `23`. This remains a smoke fixture with
-  `scientificValidation = false`.
+  for host-runtime tensor ABI smoke evidence with declared entry args
+  `[131072, 131136]`, empty stdout, stdout hash
+  `sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855`,
+  byte length `0`, and `scientificValidation = false`.
 - Optional `validation.closureDescriptor` metadata. The magnetar fixture uses
   `schema = "eshkol.ulg.magnetar-closure-descriptor.v0"`,
   `descriptorRole = "magnetar-closure-contract-seed"`, typed tensor input and
@@ -290,7 +289,7 @@ The generated artifact includes the ULG closure schema's required fields:
   magnetar fixture uses this to bind the descriptor to PeerCompute's durable
   handoff envelope schema, the transfer manifest schema, MoonLab normalized
   reference-suite identity/hash, closure-surface sample ids, a reduced
-  product-topology binding, explicit declared-not-executed runtime status, and a
+  product-topology binding, explicit production-not-ready status, and a
   `ulg.magnetar.fidelity-runtime-scope.v0` object that marks the descriptor as
   an Eshkol host-runtime smoke fixture with `fullFidelityMagnetarSimulation =
   false` and `fullPhysicsValidation = false`. It also carries a deterministic
@@ -313,9 +312,14 @@ The generated artifact includes the ULG closure schema's required fields:
 - Optional `validation.closureDescriptor.descriptorBinding.closureTensorRuntimeContract`
   metadata. This is a compact, hash-addressed form of the same tensor/runtime
   contract for downstream adapter probes. It records tensor byte lengths,
-  sample-shape validation status, and `runtimeAbi =
-  "wasm32-unknown-unknown:eshkol-host-imports-smoke-v0"` while still limiting
-  the execution claim to `"metadata-and-smoke-output-only"`.
+  sample-shape validation status, `runtimeAbi =
+  "wasm32-unknown-unknown:eshkol-host-imports-smoke-v0"`, and
+  `executionClaim = "deterministic-tensor-runtime-smoke-only"`. The
+  entry-export offset probe now records `status = "runtime-smoke-passed"`,
+  `entryExportConsumesOffsets = true`,
+  `changedBytesInDeclaredTensorRange = 64`, and deterministic
+  `magnetar-closure-update` / `closure-residual` tensor bytes produced by
+  `main(131072, 131136)`.
 - `provenance` hashes for the source or input WASM and emitted module.
   Source-backed artifacts record `sourceSha256`, `wasmSha256`, and
   `sourceContracts[]` in addition to the existing `inputHash`/`methodHash`

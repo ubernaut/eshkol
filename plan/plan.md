@@ -1,0 +1,34 @@
+# Eshkol ULG Magnetar Tensor ABI Smoke Plan
+
+## Scope
+
+Advance the magnetar closure fixture from descriptor-only tensor layout smoke to
+a deterministic runtime/ABI smoke where exported `main(i32, i32)` consumes the
+declared input offsets and writes declared output tensor bytes.
+
+## Constraints
+
+- Keep `scientificValidation=false` and `fullPhysicsValidation=false`.
+- Keep production handler readiness false until a production handler and real
+  physics validation exist.
+- Do not push.
+- Make one local checkpoint commit after focused validation.
+
+## Work Items
+
+1. Forward exported `main` ABI arguments into user-defined Eshkol `main`
+   functions after the compiler renames them to `scheme_main`.
+2. Add deterministic host-import f64 tensor memory helpers for runtime smoke.
+3. Change `examples/magnetar_closure.esk` so `main(131072, 131136)` reads input
+   tensors and writes update/residual tensors.
+4. Update artifact metadata, schema, emitter checks, and focused tests from
+   `abi-blocked` to `runtime-smoke-passed`.
+5. Fix artifact entry-export selection so `--require-export main` is not
+   overridden by the internal `scheme_main` export.
+6. Run focused Eshkol tests, `git diff --check`, then commit locally.
+
+## Remaining Non-Goals
+
+- No production magnetar handler.
+- No derivative computation.
+- No scientific or full-physics validation.

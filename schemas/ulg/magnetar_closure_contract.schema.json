@@ -58,7 +58,7 @@
       "required": ["status", "closureDescriptor"],
       "additionalProperties": true,
       "properties": {
-        "status": { "const": "descriptor-only" },
+        "status": { "const": "runtime-smoke" },
         "closureDescriptor": { "$ref": "#/$defs/closureDescriptor" }
       }
     },
@@ -343,9 +343,9 @@
           "additionalProperties": true,
           "properties": {
             "schema": { "const": "eshkol.ulg.magnetar-closure-runtime-binding.v0" },
-            "runtimeStatus": { "const": "declared-not-executed" },
-            "linearMemoryBindingStatus": { "const": "host-layout-smoke-bound-not-consumed" },
-            "entryExportConsumesOffsets": { "const": false },
+            "runtimeStatus": { "const": "deterministic-runtime-smoke-executed" },
+            "linearMemoryBindingStatus": { "const": "entry-export-runtime-smoke-passed" },
+            "entryExportConsumesOffsets": { "const": true },
             "derivativeStatus": { "const": "declared-not-computed" },
             "scientificValidation": { "const": false },
             "fullPhysicsValidation": { "const": false }
@@ -419,20 +419,17 @@
             "source": {
               "const": "validation.closureDescriptor.descriptorBinding.closureTensorRuntimeContract.linearMemoryBinding"
             },
-            "status": { "const": "host-layout-smoke-bound-not-consumed" },
-            "executionClaim": { "const": "tensor-buffer-layout-only" },
-            "entryExportConsumesOffsets": { "const": false }
+            "status": { "const": "entry-export-runtime-smoke-passed" },
+            "executionClaim": { "const": "deterministic-tensor-runtime-smoke-only" },
+            "entryExportConsumesOffsets": { "const": true }
           }
         },
-        "allowedExecutionClaims": { "const": ["metadata-and-smoke-output-only"] },
+        "allowedExecutionClaims": { "const": ["deterministic-tensor-runtime-smoke-only"] },
         "blockers": {
           "type": "array",
           "contains": { "const": "production-magnetar-handler-not-implemented" },
           "allOf": [
-            { "contains": { "const": "wasm-tensor-memory-binding-not-executed" } },
-            { "contains": { "const": "wasm-entry-export-does-not-consume-tensor-offsets" } },
-            { "contains": { "const": "wasm-main-export-offset-args-leave-declared-tensor-range-unchanged" } },
-            { "contains": { "const": "host-imports-require-runtime-smoke-stubs-for-magnetar-fixture" } },
+            { "contains": { "const": "host-imports-are-deterministic-runtime-smoke-stubs-not-production" } },
             { "contains": { "const": "full-physics-validation-not-run" } }
           ]
         },
@@ -470,7 +467,7 @@
         "contractId": { "const": "eshkol:magnetar-closure-tensor-runtime-contract:v0" },
         "status": { "const": "declared-fixture-contract" },
         "runtimeAbi": { "const": "wasm32-unknown-unknown:eshkol-host-imports-smoke-v0" },
-        "executionClaim": { "const": "metadata-and-smoke-output-only" },
+        "executionClaim": { "const": "deterministic-tensor-runtime-smoke-only" },
         "entryExport": { "const": "main" },
         "tensorMemoryModel": { "const": "host-managed-linear-f64" },
         "coordinateSystem": { "const": "normalized-radial-cell" },
@@ -539,10 +536,10 @@
         },
         "linearMemoryBinding": { "$ref": "#/$defs/linearMemoryBinding" },
         "contractHash": {
-          "const": "sha256:4d16bf10f236832da92974cd341bb40a533cb2fe7c7ceab67ff8f6758645c95f"
+          "const": "sha256:2289b8c8068f1a033cda20f09f30a33f2e41588b8ee2ccd1143100f2fe87dd64"
         },
         "hashSource": { "const": "canonical-json-without-contractHash" },
-        "runtimeStatus": { "const": "declared-not-executed" },
+        "runtimeStatus": { "const": "deterministic-runtime-smoke-executed" },
         "scientificValidation": { "const": false },
         "fullPhysicsValidation": { "const": false }
       }
@@ -571,10 +568,10 @@
       "properties": {
         "schema": { "const": "eshkol.ulg.tensor-linear-memory-binding.v0" },
         "bindingId": { "const": "eshkol:magnetar-closure-linear-memory-binding:v0" },
-        "status": { "const": "host-layout-smoke-bound-not-consumed" },
-        "runtimeStatus": { "const": "host-layout-smoke-only" },
-        "executionClaim": { "const": "tensor-buffer-layout-only" },
-        "entryExportConsumesOffsets": { "const": false },
+        "status": { "const": "entry-export-runtime-smoke-passed" },
+        "runtimeStatus": { "const": "deterministic-host-runtime-smoke-executed" },
+        "executionClaim": { "const": "deterministic-tensor-runtime-smoke-only" },
+        "entryExportConsumesOffsets": { "const": true },
         "memoryImport": {
           "type": "object",
           "required": [
@@ -639,7 +636,7 @@
       "additionalProperties": true,
       "properties": {
         "schema": { "const": "eshkol.ulg.tensor-entry-export-offset-probe.v0" },
-        "status": { "const": "abi-blocked" },
+        "status": { "const": "runtime-smoke-passed" },
         "runtimeScope": { "const": "deterministic-host-runtime-smoke-stubs" },
         "entryExport": { "const": "main" },
         "entrySignature": {
@@ -653,27 +650,18 @@
         },
         "hostImportOptions": {
           "type": "object",
-          "required": ["factory", "runtimeSmokeStubs", "stubScope"],
+          "required": ["factory", "runtimeSmokeStubs", "stubScope", "f64TensorMemoryImports"],
           "additionalProperties": true,
           "properties": {
             "factory": { "const": "createEshkolHostImportObject" },
             "runtimeSmokeStubs": { "const": true },
-            "stubScope": { "const": "deterministic-instantiation-only" }
+            "stubScope": { "const": "deterministic-f64-linear-memory-smoke" },
+            "f64TensorMemoryImports": { "const": true }
           }
         },
         "attemptedEntryArgs": {
           "type": "array",
           "prefixItems": [
-            {
-              "type": "object",
-              "required": ["label", "args", "expectedEntryResult"],
-              "additionalProperties": true,
-              "properties": {
-                "label": { "const": "zero-runtime-entry-args" },
-                "args": { "const": [0, 0] },
-                "expectedEntryResult": { "const": 0 }
-              }
-            },
             {
               "type": "object",
               "required": ["label", "args", "expectedEntryResult"],
@@ -685,16 +673,16 @@
               }
             }
           ],
-          "minItems": 2,
-          "maxItems": 2
+          "minItems": 1,
+          "maxItems": 1
         },
-        "observedStdoutInvariantAcrossArgs": { "const": true },
-        "changedBytesInDeclaredTensorRange": { "const": 0 },
-        "outputTensorsProducedByEntryExport": { "const": false },
+        "observedStdoutInvariantAcrossArgs": { "const": false },
+        "changedBytesInDeclaredTensorRange": { "const": 64 },
+        "outputTensorsProducedByEntryExport": { "const": true },
         "blocker": {
-          "const": "main-export-accepts-two-i32-runtime-args-but-does-not-read-or-write-host-managed-tensor-offsets"
+          "const": "none-for-deterministic-runtime-smoke-production-physics-unvalidated"
         },
-        "entryExportConsumesOffsets": { "const": false },
+        "entryExportConsumesOffsets": { "const": true },
         "scientificValidation": { "const": false },
         "fullPhysicsValidation": { "const": false }
       }
@@ -718,7 +706,7 @@
       "properties": {
         "dtype": { "const": "f64" },
         "layout": { "const": "dense-row-major" },
-        "consumedByEntryExport": { "const": false }
+        "consumedByEntryExport": { "const": true }
       }
     },
     "linearMemoryStateTensorRange": {
@@ -803,19 +791,21 @@
         "readbackTensorIds",
         "outputTensorIds",
         "outputInitialization",
+        "entryExportConsumesOffsets",
         "scientificValidation"
       ],
       "additionalProperties": true,
       "properties": {
         "schema": { "const": "eshkol.ulg.tensor-linear-memory-smoke-binding.v0" },
-        "status": { "const": "host-layout-smoke-passed" },
+        "status": { "const": "entry-export-runtime-smoke-passed" },
         "sampleSource": {
           "const": "validation.closureDescriptor.descriptorBinding.ulgInterpolationTable.samples[0]"
         },
         "writeTensorIds": { "const": ["magnetar-state-vector", "closure-control-vector"] },
         "readbackTensorIds": { "const": ["magnetar-state-vector", "closure-control-vector"] },
         "outputTensorIds": { "const": ["magnetar-closure-update", "closure-residual"] },
-        "outputInitialization": { "const": "host-smoke-only-not-entry-export-produced" },
+        "outputInitialization": { "const": "entry-export-produced" },
+        "entryExportConsumesOffsets": { "const": true },
         "scientificValidation": { "const": false }
       }
     },

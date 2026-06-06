@@ -47,6 +47,36 @@ function countChangedBytes(left, right) {
   return changed;
 }
 
+function assertApproxArray(actual, expected, label) {
+  assert.equal(actual.length, expected.length, `${label} length`);
+  for (let index = 0; index < actual.length; index += 1) {
+    assert.ok(
+      Math.abs(actual[index] - expected[index]) < 1e-12,
+      `${label}[${index}] expected ${expected[index]}, got ${actual[index]}`,
+    );
+  }
+}
+
+function expectedMagnetarSmoke(sample) {
+  const state = sample.inputTensors["magnetar-state-vector"];
+  const control = sample.inputTensors["closure-control-vector"];
+  const [radius, density, pressure, magnetic, temperature, alpha, beta, phase] = state;
+  const [dt, dx, coupling, damping] = control;
+  return {
+    update: [
+      dt * (density + pressure),
+      -dt * magnetic,
+      dt * coupling * pressure,
+      -dt * damping * magnetic,
+      dt * temperature,
+      dt * (alpha - 1.0),
+      dt * beta,
+      dt * (phase + (0.0 * radius) + (0.0 * dx)),
+    ],
+    residual: [(damping * magnetic) + (coupling * pressure)],
+  };
+}
+
 async function main() {
   const args = parseArgs(process.argv.slice(2));
   const helloSource = path.join(args.repoRoot, "examples", "hello.esk");
@@ -86,8 +116,8 @@ async function main() {
   const tensorBinding = createEshkolTensorMemoryBinding(host.memory, linearMemoryBinding);
   assert.equal(tensorBinding.descriptorFor("magnetar-state-vector").byteOffset, 131072);
   assert.equal(tensorBinding.descriptorFor("closure-control-vector").byteLength, 32);
-  assert.equal(tensorBinding.descriptorFor("magnetar-closure-update").consumedByEntryExport, false);
-  assert.equal(linearMemoryBinding.entryExportOffsetProbe.status, "abi-blocked");
+  assert.equal(tensorBinding.descriptorFor("magnetar-closure-update").consumedByEntryExport, true);
+  assert.equal(linearMemoryBinding.entryExportOffsetProbe.status, "runtime-smoke-passed");
   assert.deepEqual(linearMemoryBinding.entryExportOffsetProbe.entrySignature.parameters, ["i32", "i32"]);
   assert.deepEqual(linearMemoryBinding.entryExportOffsetProbe.entrySignature.results, ["i32"]);
 
@@ -118,15 +148,16 @@ async function main() {
   );
 
   const overclaimBinding = JSON.parse(JSON.stringify(linearMemoryBinding));
-  overclaimBinding.entryExportConsumesOffsets = true;
+  overclaimBinding.scientificValidation = true;
   assert.throws(
     () => createEshkolTensorMemoryBinding(host.memory, overclaimBinding),
-    /must not claim entry-export consumption/,
+    /must not claim physics validation/,
   );
 
   const magnetarWasmPath = path.join(tempRoot, "magnetar_closure.wasm");
   compileWasm(args.eshkolRun, magnetarSource, magnetarWasmPath);
   const magnetarWasm = fs.readFileSync(magnetarWasmPath);
+  const expectedSmoke = expectedMagnetarSmoke(sample);
 
   const runMagnetarSmoke = async (entryArgs) => {
     const smokeHost = createEshkolHostImportObject({ traceCalls: true, runtimeSmokeStubs: true });
@@ -149,18 +180,18 @@ async function main() {
       changedBytesInTensorRange: countChangedBytes(before, after),
       update: smokeBinding.readTensor("magnetar-closure-update"),
       residual: smokeBinding.readTensor("closure-residual"),
+      callNames: smokeHost.calls.map((entry) => entry.name),
     };
   };
 
-  const zeroArgRun = await runMagnetarSmoke([0, 0]);
   const offsetArgRun = await runMagnetarSmoke([131072, 131136]);
-  assert.equal(zeroArgRun.result, 0);
   assert.equal(offsetArgRun.result, 0);
-  assert.equal(zeroArgRun.output, "1048560\n10485441048528\n");
-  assert.equal(offsetArgRun.output, zeroArgRun.output);
-  assert.equal(offsetArgRun.changedBytesInTensorRange, 0);
-  assert.deepEqual(offsetArgRun.update, Array(8).fill(0));
-  assert.deepEqual(offsetArgRun.residual, [0]);
+  assert.equal(offsetArgRun.output, "");
+  assert.equal(offsetArgRun.changedBytesInTensorRange, 64);
+  assertApproxArray(offsetArgRun.update, expectedSmoke.update, "magnetar update");
+  assertApproxArray(offsetArgRun.residual, expectedSmoke.residual, "magnetar residual");
+  assert.equal(offsetArgRun.callNames.filter((name) => name === "ulg_read_f64").length, 12);
+  assert.equal(offsetArgRun.callNames.filter((name) => name === "ulg_write_f64").length, 9);
 
   console.log("PASS");
 }

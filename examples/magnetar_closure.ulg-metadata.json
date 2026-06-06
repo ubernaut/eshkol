@@ -62,25 +62,25 @@
     "requiresNetwork": false
   },
   "validation": {
-    "status": "descriptor-only",
-    "validationMode": "eshkol-static-magnetar-closure-descriptor",
+    "status": "runtime-smoke",
+    "validationMode": "eshkol-deterministic-magnetar-tensor-abi-smoke",
     "outputSemantics": {
       "schema": "eshkol.ulg.closure-output-semantics.v0",
       "semanticRole": "expected-output-smoke",
       "semanticScope": "smoke-fixture",
       "scientificScope": "none",
       "entryExport": "main",
-      "entryArgs": [0, 0],
+      "entryArgs": [131072, 131136],
       "expectedEntryResult": 0,
       "stdout": {
         "encoding": "utf-8",
-        "expectedText": "1048560\n10485441048528\n",
-        "sha256": "sha256:34a23605b7cacbeb83ef3391ae049c0bbcf38651b552eb9630eeca2165ca5768",
-        "byteLength": 23
+        "expectedText": "",
+        "sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "byteLength": 0
       },
       "scientificValidation": false,
       "notes": [
-        "Validates deterministic host-runtime smoke output only.",
+        "Validates deterministic host-runtime tensor ABI smoke output only.",
         "Does not validate magnetar closure physics."
       ]
     },
@@ -393,19 +393,16 @@
           },
           "tensorMemoryBinding": {
             "source": "validation.closureDescriptor.descriptorBinding.closureTensorRuntimeContract.linearMemoryBinding",
-            "status": "host-layout-smoke-bound-not-consumed",
-            "executionClaim": "tensor-buffer-layout-only",
-            "entryExportConsumesOffsets": false
+            "status": "entry-export-runtime-smoke-passed",
+            "executionClaim": "deterministic-tensor-runtime-smoke-only",
+            "entryExportConsumesOffsets": true
           },
           "allowedExecutionClaims": [
-            "metadata-and-smoke-output-only"
+            "deterministic-tensor-runtime-smoke-only"
           ],
           "blockers": [
             "production-magnetar-handler-not-implemented",
-            "wasm-tensor-memory-binding-not-executed",
-            "wasm-entry-export-does-not-consume-tensor-offsets",
-            "wasm-main-export-offset-args-leave-declared-tensor-range-unchanged",
-            "host-imports-require-runtime-smoke-stubs-for-magnetar-fixture",
+            "host-imports-are-deterministic-runtime-smoke-stubs-not-production",
             "full-physics-validation-not-run"
           ],
           "derivativeStatus": "declared-not-computed",
@@ -418,7 +415,7 @@
           "contractId": "eshkol:magnetar-closure-tensor-runtime-contract:v0",
           "status": "declared-fixture-contract",
           "runtimeAbi": "wasm32-unknown-unknown:eshkol-host-imports-smoke-v0",
-          "executionClaim": "metadata-and-smoke-output-only",
+          "executionClaim": "deterministic-tensor-runtime-smoke-only",
           "entryExport": "main",
           "tensorMemoryModel": "host-managed-linear-f64",
           "coordinateSystem": "normalized-radial-cell",
@@ -471,10 +468,10 @@
           "linearMemoryBinding": {
             "schema": "eshkol.ulg.tensor-linear-memory-binding.v0",
             "bindingId": "eshkol:magnetar-closure-linear-memory-binding:v0",
-            "status": "host-layout-smoke-bound-not-consumed",
-            "runtimeStatus": "host-layout-smoke-only",
-            "executionClaim": "tensor-buffer-layout-only",
-            "entryExportConsumesOffsets": false,
+            "status": "entry-export-runtime-smoke-passed",
+            "runtimeStatus": "deterministic-host-runtime-smoke-executed",
+            "executionClaim": "deterministic-tensor-runtime-smoke-only",
+            "entryExportConsumesOffsets": true,
             "memoryImport": {
               "module": "env",
               "name": "__linear_memory",
@@ -499,7 +496,7 @@
                 "elementOffset": 16384,
                 "elementCount": 8,
                 "source": "tensorDescriptors.magnetar-state-vector",
-                "consumedByEntryExport": false
+                "consumedByEntryExport": true
               },
               {
                 "id": "closure-control-vector",
@@ -512,7 +509,7 @@
                 "elementOffset": 16392,
                 "elementCount": 4,
                 "source": "tensorDescriptors.closure-control-vector",
-                "consumedByEntryExport": false
+                "consumedByEntryExport": true
               },
               {
                 "id": "magnetar-closure-update",
@@ -525,7 +522,7 @@
                 "elementOffset": 16396,
                 "elementCount": 8,
                 "source": "tensorDescriptors.magnetar-closure-update",
-                "consumedByEntryExport": false
+                "consumedByEntryExport": true
               },
               {
                 "id": "closure-residual",
@@ -538,12 +535,12 @@
                 "elementOffset": 16404,
                 "elementCount": 1,
                 "source": "tensorDescriptors.closure-residual",
-                "consumedByEntryExport": false
+                "consumedByEntryExport": true
               }
             ],
             "entryExportOffsetProbe": {
               "schema": "eshkol.ulg.tensor-entry-export-offset-probe.v0",
-              "status": "abi-blocked",
+              "status": "runtime-smoke-passed",
               "runtimeScope": "deterministic-host-runtime-smoke-stubs",
               "entryExport": "main",
               "entrySignature": {
@@ -553,31 +550,42 @@
               "hostImportOptions": {
                 "factory": "createEshkolHostImportObject",
                 "runtimeSmokeStubs": true,
-                "stubScope": "deterministic-instantiation-only"
+                "stubScope": "deterministic-f64-linear-memory-smoke",
+                "f64TensorMemoryImports": true
               },
               "attemptedEntryArgs": [
-                {
-                  "label": "zero-runtime-entry-args",
-                  "args": [0, 0],
-                  "expectedEntryResult": 0
-                },
                 {
                   "label": "declared-input-byte-offsets",
                   "args": [131072, 131136],
                   "expectedEntryResult": 0
                 }
               ],
-              "observedStdoutInvariantAcrossArgs": true,
-              "changedBytesInDeclaredTensorRange": 0,
-              "outputTensorsProducedByEntryExport": false,
-              "blocker": "main-export-accepts-two-i32-runtime-args-but-does-not-read-or-write-host-managed-tensor-offsets",
-              "entryExportConsumesOffsets": false,
+              "observedStdoutInvariantAcrossArgs": false,
+              "changedBytesInDeclaredTensorRange": 64,
+              "outputTensorsProducedByEntryExport": true,
+              "expectedOutputTensors": {
+                "magnetar-closure-update": [
+                  0.010900000000000002,
+                  -0.0092,
+                  0.00062,
+                  -0.00046000000000000007,
+                  0.0044,
+                  -0.00020000000000000017,
+                  0.0001,
+                  0
+                ],
+                "closure-residual": [
+                  0.10800000000000001
+                ]
+              },
+              "blocker": "none-for-deterministic-runtime-smoke-production-physics-unvalidated",
+              "entryExportConsumesOffsets": true,
               "scientificValidation": false,
               "fullPhysicsValidation": false
             },
             "smokeBinding": {
               "schema": "eshkol.ulg.tensor-linear-memory-smoke-binding.v0",
-              "status": "host-layout-smoke-passed",
+              "status": "entry-export-runtime-smoke-passed",
               "sampleSource": "validation.closureDescriptor.descriptorBinding.ulgInterpolationTable.samples[0]",
               "writeTensorIds": [
                 "magnetar-state-vector",
@@ -591,7 +599,8 @@
                 "magnetar-closure-update",
                 "closure-residual"
               ],
-              "outputInitialization": "host-smoke-only-not-entry-export-produced",
+              "outputInitialization": "entry-export-produced",
+              "entryExportConsumesOffsets": true,
               "scientificValidation": false
             },
             "scientificValidation": false,
@@ -618,17 +627,17 @@
             ],
             "scientificValidation": false
           },
-          "contractHash": "sha256:4d16bf10f236832da92974cd341bb40a533cb2fe7c7ceab67ff8f6758645c95f",
+          "contractHash": "sha256:2289b8c8068f1a033cda20f09f30a33f2e41588b8ee2ccd1143100f2fe87dd64",
           "hashSource": "canonical-json-without-contractHash",
-          "runtimeStatus": "declared-not-executed",
+          "runtimeStatus": "deterministic-runtime-smoke-executed",
           "scientificValidation": false,
           "fullPhysicsValidation": false
         },
         "runtimeBinding": {
           "schema": "eshkol.ulg.magnetar-closure-runtime-binding.v0",
-          "runtimeStatus": "declared-not-executed",
-          "linearMemoryBindingStatus": "host-layout-smoke-bound-not-consumed",
-          "entryExportConsumesOffsets": false,
+          "runtimeStatus": "deterministic-runtime-smoke-executed",
+          "linearMemoryBindingStatus": "entry-export-runtime-smoke-passed",
+          "entryExportConsumesOffsets": true,
           "derivativeStatus": "declared-not-computed",
           "scientificValidation": false,
           "fullPhysicsValidation": false
