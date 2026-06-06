@@ -607,7 +607,97 @@ def compute_compact_contract_hash(contract: dict[str, object]) -> str:
     return f"sha256:{hashlib.sha256(payload).hexdigest()}"
 
 
-def validate_linear_memory_binding(contract: dict[str, object]) -> None:
+def validate_entry_export_offset_probe(binding: dict[str, object], execution: dict[str, object]) -> None:
+    probe = get_nested_mapping(binding, ("entryExportOffsetProbe",))
+    if not probe:
+        return
+
+    require_contract_value(
+        probe,
+        "linearMemoryBinding.entryExportOffsetProbe.schema",
+        "eshkol.ulg.tensor-entry-export-offset-probe.v0",
+    )
+    require_contract_value(probe, "linearMemoryBinding.entryExportOffsetProbe.status", "abi-blocked")
+    require_contract_value(
+        probe,
+        "linearMemoryBinding.entryExportOffsetProbe.runtimeScope",
+        "deterministic-host-runtime-smoke-stubs",
+    )
+    require_contract_value(probe, "linearMemoryBinding.entryExportOffsetProbe.entryExport", execution.get("entryExport"))
+    require_contract_value(probe, "linearMemoryBinding.entryExportOffsetProbe.entryExportConsumesOffsets", False)
+    require_contract_value(probe, "linearMemoryBinding.entryExportOffsetProbe.scientificValidation", False)
+    require_contract_value(probe, "linearMemoryBinding.entryExportOffsetProbe.fullPhysicsValidation", False)
+    require_contract_value(
+        probe,
+        "linearMemoryBinding.entryExportOffsetProbe.observedStdoutInvariantAcrossArgs",
+        True,
+    )
+    require_contract_value(
+        probe,
+        "linearMemoryBinding.entryExportOffsetProbe.changedBytesInDeclaredTensorRange",
+        0,
+    )
+    require_contract_value(
+        probe,
+        "linearMemoryBinding.entryExportOffsetProbe.outputTensorsProducedByEntryExport",
+        False,
+    )
+    require_contract_value(
+        probe,
+        "linearMemoryBinding.entryExportOffsetProbe.blocker",
+        "main-export-accepts-two-i32-runtime-args-but-does-not-read-or-write-host-managed-tensor-offsets",
+    )
+
+    signature = get_nested_mapping(probe, ("entrySignature",))
+    require_contract_value(signature, "linearMemoryBinding.entryExportOffsetProbe.entrySignature.parameters", ["i32", "i32"])
+    require_contract_value(signature, "linearMemoryBinding.entryExportOffsetProbe.entrySignature.results", ["i32"])
+    execution_signature = execution.get("entrySignature")
+    if isinstance(execution_signature, dict) and (
+        signature.get("parameters") != execution_signature.get("parameters")
+        or signature.get("results") != execution_signature.get("results")
+    ):
+        raise RuntimeError(
+            "linearMemoryBinding.entryExportOffsetProbe.entrySignature must match "
+            "artifact execution.entrySignature"
+        )
+
+    host_options = get_nested_mapping(probe, ("hostImportOptions",))
+    require_contract_value(
+        host_options,
+        "linearMemoryBinding.entryExportOffsetProbe.hostImportOptions.factory",
+        "createEshkolHostImportObject",
+    )
+    require_contract_value(
+        host_options,
+        "linearMemoryBinding.entryExportOffsetProbe.hostImportOptions.runtimeSmokeStubs",
+        True,
+    )
+    require_contract_value(
+        host_options,
+        "linearMemoryBinding.entryExportOffsetProbe.hostImportOptions.stubScope",
+        "deterministic-instantiation-only",
+    )
+
+    attempted_args = probe.get("attemptedEntryArgs")
+    expected_attempts = [
+        ("zero-runtime-entry-args", [0, 0]),
+        ("declared-input-byte-offsets", [131072, 131136]),
+    ]
+    if not isinstance(attempted_args, list) or len(attempted_args) != len(expected_attempts):
+        raise RuntimeError("linearMemoryBinding.entryExportOffsetProbe.attemptedEntryArgs must name both smoke calls")
+    for attempt, (label, values) in zip(attempted_args, expected_attempts):
+        if not isinstance(attempt, dict):
+            raise RuntimeError("linearMemoryBinding.entryExportOffsetProbe.attemptedEntryArgs entries must be objects")
+        require_contract_value(attempt, "linearMemoryBinding.entryExportOffsetProbe.attemptedEntryArgs.label", label)
+        require_contract_value(attempt, "linearMemoryBinding.entryExportOffsetProbe.attemptedEntryArgs.args", values)
+        require_contract_value(
+            attempt,
+            "linearMemoryBinding.entryExportOffsetProbe.attemptedEntryArgs.expectedEntryResult",
+            0,
+        )
+
+
+def validate_linear_memory_binding(contract: dict[str, object], execution: dict[str, object]) -> None:
     binding = get_nested_mapping(contract, ("linearMemoryBinding",))
     if not binding:
         return
@@ -691,6 +781,7 @@ def validate_linear_memory_binding(contract: dict[str, object]) -> None:
     smoke_binding = get_nested_mapping(binding, ("smokeBinding",))
     require_contract_value(smoke_binding, "linearMemoryBinding.smokeBinding.status", "host-layout-smoke-passed")
     require_contract_value(smoke_binding, "linearMemoryBinding.smokeBinding.scientificValidation", False)
+    validate_entry_export_offset_probe(binding, execution)
 
 
 def validate_closure_tensor_runtime_contract(artifact: dict[str, object]) -> None:
@@ -705,7 +796,8 @@ def validate_closure_tensor_runtime_contract(artifact: dict[str, object]) -> Non
     require_contract_value(contract, "closureTensorRuntimeContract.runtimeStatus", "declared-not-executed")
     require_contract_value(contract, "closureTensorRuntimeContract.scientificValidation", False)
     require_contract_value(contract, "closureTensorRuntimeContract.fullPhysicsValidation", False)
-    validate_linear_memory_binding(contract)
+    execution = get_nested_mapping(artifact, ("execution",))
+    validate_linear_memory_binding(contract, execution)
 
     if "contractHash" in contract:
         expected_hash = compute_compact_contract_hash(contract)

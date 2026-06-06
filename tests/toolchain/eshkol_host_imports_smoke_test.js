@@ -28,9 +28,29 @@ function parseArgs(argv) {
   return args;
 }
 
+function compileWasm(eshkolRun, source, wasmPath) {
+  const compile = spawnSync(eshkolRun, ["--wasm", source, "-o", wasmPath], {
+    encoding: "utf8",
+    stdio: ["ignore", "pipe", "pipe"],
+  });
+  if (compile.status !== 0) {
+    throw new Error(`eshkol-run --wasm failed for ${source}\n${compile.stdout}\n${compile.stderr}`);
+  }
+}
+
+function countChangedBytes(left, right) {
+  assert.equal(left.length, right.length);
+  let changed = 0;
+  for (let index = 0; index < left.length; index += 1) {
+    if (left[index] !== right[index]) changed += 1;
+  }
+  return changed;
+}
+
 async function main() {
   const args = parseArgs(process.argv.slice(2));
-  const source = path.join(args.repoRoot, "examples", "hello.esk");
+  const helloSource = path.join(args.repoRoot, "examples", "hello.esk");
+  const magnetarSource = path.join(args.repoRoot, "examples", "magnetar_closure.esk");
   const metadataPath = path.join(args.repoRoot, "examples", "magnetar_closure.ulg-metadata.json");
   const hostImportsPath = path.join(args.repoRoot, "site", "static", "eshkol-host-imports.js");
   const {
@@ -40,13 +60,7 @@ async function main() {
   const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), "eshkol-host-imports-"));
   const wasmPath = path.join(tempRoot, "hello.wasm");
 
-  const compile = spawnSync(args.eshkolRun, ["--wasm", source, "-o", wasmPath], {
-    encoding: "utf8",
-    stdio: ["ignore", "pipe", "pipe"],
-  });
-  if (compile.status !== 0) {
-    throw new Error(`eshkol-run --wasm failed\n${compile.stdout}\n${compile.stderr}`);
-  }
+  compileWasm(args.eshkolRun, helloSource, wasmPath);
   const wasm = fs.readFileSync(wasmPath);
   assert.equal(wasm[0], 0x00);
   assert.equal(wasm[1], 0x61);
@@ -73,6 +87,9 @@ async function main() {
   assert.equal(tensorBinding.descriptorFor("magnetar-state-vector").byteOffset, 131072);
   assert.equal(tensorBinding.descriptorFor("closure-control-vector").byteLength, 32);
   assert.equal(tensorBinding.descriptorFor("magnetar-closure-update").consumedByEntryExport, false);
+  assert.equal(linearMemoryBinding.entryExportOffsetProbe.status, "abi-blocked");
+  assert.deepEqual(linearMemoryBinding.entryExportOffsetProbe.entrySignature.parameters, ["i32", "i32"]);
+  assert.deepEqual(linearMemoryBinding.entryExportOffsetProbe.entrySignature.results, ["i32"]);
 
   tensorBinding.writeTensor("magnetar-state-vector", sample.inputTensors["magnetar-state-vector"]);
   tensorBinding.writeTensor("closure-control-vector", sample.inputTensors["closure-control-vector"]);
@@ -106,6 +123,44 @@ async function main() {
     () => createEshkolTensorMemoryBinding(host.memory, overclaimBinding),
     /must not claim entry-export consumption/,
   );
+
+  const magnetarWasmPath = path.join(tempRoot, "magnetar_closure.wasm");
+  compileWasm(args.eshkolRun, magnetarSource, magnetarWasmPath);
+  const magnetarWasm = fs.readFileSync(magnetarWasmPath);
+
+  const runMagnetarSmoke = async (entryArgs) => {
+    const smokeHost = createEshkolHostImportObject({ traceCalls: true, runtimeSmokeStubs: true });
+    const { instance: smokeInstance } = await WebAssembly.instantiate(magnetarWasm, smokeHost.importObject);
+    assert.equal(typeof smokeInstance.exports.main, "function");
+    assert.equal(smokeInstance.exports.main.length, 2);
+    const smokeBinding = createEshkolTensorMemoryBinding(smokeHost.memory, linearMemoryBinding);
+    smokeBinding.writeTensor("magnetar-state-vector", sample.inputTensors["magnetar-state-vector"]);
+    smokeBinding.writeTensor("closure-control-vector", sample.inputTensors["closure-control-vector"]);
+    smokeBinding.fillTensor("magnetar-closure-update", 0);
+    smokeBinding.fillTensor("closure-residual", 0);
+
+    const { baseOffset, totalByteLength } = linearMemoryBinding.memoryImport;
+    const before = new Uint8Array(smokeHost.memory.buffer, baseOffset, totalByteLength).slice();
+    const result = smokeInstance.exports.main(...entryArgs);
+    const after = new Uint8Array(smokeHost.memory.buffer, baseOffset, totalByteLength).slice();
+    return {
+      result,
+      output: smokeHost.getOutput(),
+      changedBytesInTensorRange: countChangedBytes(before, after),
+      update: smokeBinding.readTensor("magnetar-closure-update"),
+      residual: smokeBinding.readTensor("closure-residual"),
+    };
+  };
+
+  const zeroArgRun = await runMagnetarSmoke([0, 0]);
+  const offsetArgRun = await runMagnetarSmoke([131072, 131136]);
+  assert.equal(zeroArgRun.result, 0);
+  assert.equal(offsetArgRun.result, 0);
+  assert.equal(zeroArgRun.output, "1048560\n10485441048528\n");
+  assert.equal(offsetArgRun.output, zeroArgRun.output);
+  assert.equal(offsetArgRun.changedBytesInTensorRange, 0);
+  assert.deepEqual(offsetArgRun.update, Array(8).fill(0));
+  assert.deepEqual(offsetArgRun.residual, [0]);
 
   console.log("PASS");
 }
