@@ -13,11 +13,9 @@ from pathlib import Path
 
 
 DEFAULT_SCHEMA = (
-    Path(__file__).resolve().parents[3]
-    / "ulg"
-    / "ulg-gpu-abi"
-    / "src"
+    Path(__file__).resolve().parents[2]
     / "schemas"
+    / "ulg"
     / "closure_artifact.schema.json"
 )
 REQUIRED_TOP_LEVEL = {

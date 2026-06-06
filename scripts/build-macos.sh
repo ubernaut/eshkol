@@ -245,6 +245,7 @@ create_package() {
         cp "$build_dir/stdlib.bc" "$pkg_stage/lib/"
         cp lib/stdlib.esk "$pkg_stage/share/eshkol/"
         [ -d lib/core ] && cp -r lib/core "$pkg_stage/share/eshkol/"
+        [ -d schemas ] && cp -r schemas "$pkg_stage/share/eshkol/"
         cp README.md LICENSE "$pkg_stage/" 2>/dev/null || true
         tar -czvf "$tarball" -C "$pkg_stage" .
     )
@@ -296,6 +297,7 @@ create_universal() {
         cp "$universal_dir/stdlib-x86_64.bc" "$pkg_stage/lib/" 2>/dev/null || true
         cp lib/stdlib.esk "$pkg_stage/share/eshkol/"
         [ -d lib/core ] && cp -r lib/core "$pkg_stage/share/eshkol/"
+        [ -d schemas ] && cp -r schemas "$pkg_stage/share/eshkol/"
         cp README.md LICENSE "$pkg_stage/" 2>/dev/null || true
         tar -czvf "$tarball" -C "$pkg_stage" .
     )

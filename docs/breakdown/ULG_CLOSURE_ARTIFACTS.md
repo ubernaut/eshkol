@@ -1,8 +1,9 @@
 # ULG Closure Artifacts
 
-**Status**: Initial integration helper
+**Status**: Initial integration helper with repo-local schema packaging
 **Tool**: `scripts/emit_ulg_closure_artifact.py`
 **Compiler path**: `eshkol-run --wasm`
+**Schema**: `schemas/ulg/closure_artifact.schema.json`
 
 ---
 
@@ -18,6 +19,12 @@ v0.5 closure artifact JSON file.
 The artifact keeps the WASM module URL relative to the JSON file so both files
 can be copied into a browser cache, static asset directory, or service-worker
 precache list as a pair.
+
+Eshkol carries a local snapshot of the ULG v0.5 closure artifact schema in
+`schemas/ulg/closure_artifact.schema.json`. CMake installs it under
+`share/eshkol/schemas/ulg/`, and the Linux/macOS release tarball scripts copy
+the same `schemas/` tree into `share/eshkol/` so manually deployed Eshkol
+bundles can validate closure artifacts without a sibling ULG checkout.
 
 ## Compile and Emit
 
@@ -45,6 +52,16 @@ scripts/emit_ulg_closure_artifact.py \
 For existing `.wasm` inputs the helper does not run the compiler. It only parses
 the WASM header, import section, and export section before writing JSON.
 
+## Validate the Contract
+
+```bash
+ctest --test-dir build -R '^ulg_closure_artifact_test$' --output-on-failure
+```
+
+The regression test uses the repo-local schema by default. Pass `--schema` to
+`tests/toolchain/ulg_closure_artifact_test.py` only when intentionally checking
+against a newer ULG schema snapshot.
+
 ## Artifact Contract
 
 The generated artifact includes the ULG closure schema's required fields:
@@ -62,4 +79,3 @@ The generated artifact includes the ULG closure schema's required fields:
 The helper intentionally does not infer physics tensor descriptors or closure
 interpolation tables yet. Those should be added only after the ULG descriptor
 contract is stable.
-

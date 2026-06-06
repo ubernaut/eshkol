@@ -222,6 +222,9 @@ PKG_STAGE="$(mktemp -d "$ARCH_OUTPUT/.pkg.XXXXXX")"
     if [ -d "$PROJECT_ROOT/lib/core" ]; then
         cp -r "$PROJECT_ROOT/lib/core" "$PKG_STAGE/share/eshkol/"
     fi
+    if [ -d "$PROJECT_ROOT/schemas" ]; then
+        cp -r "$PROJECT_ROOT/schemas" "$PKG_STAGE/share/eshkol/"
+    fi
     cp "$PROJECT_ROOT/README.md" "$PKG_STAGE/" 2>/dev/null || true
     cp "$PROJECT_ROOT/LICENSE" "$PKG_STAGE/" 2>/dev/null || true
     tar -czvf "$ARCH_OUTPUT/$TARBALL_NAME" -C "$PKG_STAGE" .

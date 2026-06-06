@@ -2469,6 +2469,13 @@ install(FILES inc/eshkol/tensorcore_adapter.h DESTINATION ${CMAKE_INSTALL_INCLUD
 install(FILES inc/eshkol/backend/tensorcore_codegen.h
         DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}/eshkol/backend)
 
+if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/schemas/ulg/closure_artifact.schema.json")
+    install(
+        FILES "${CMAKE_CURRENT_SOURCE_DIR}/schemas/ulg/closure_artifact.schema.json"
+        DESTINATION share/eshkol/schemas/ulg
+    )
+endif()
+
 message(STATUS "Standard library will be pre-compiled to: ${STDLIB_OUTPUT} and ${STDLIB_BITCODE}")
 if(NOT "${ESHKOL_STDLIB_TARGET_CPU}" STREQUAL "")
   message(STATUS
@@ -3584,6 +3591,7 @@ if(ESHKOL_BUILD_TESTS AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/toolchain/ul
                     "${CMAKE_CURRENT_SOURCE_DIR}/tests/toolchain/ulg_closure_artifact_test.py"
                     "--repo-root" "${CMAKE_CURRENT_SOURCE_DIR}"
                     "--eshkol-run" "$<TARGET_FILE:eshkol-run>"
+                    "--schema" "${CMAKE_CURRENT_SOURCE_DIR}/schemas/ulg/closure_artifact.schema.json"
         )
     endif()
 endif()
