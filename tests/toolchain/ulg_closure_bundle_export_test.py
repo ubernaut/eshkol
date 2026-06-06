@@ -1,0 +1,181 @@
+#!/usr/bin/env python3
+"""Regression test for scripts/export_ulg_closure_bundle.py."""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+
+def fail(message: str) -> int:
+    print(f"FAIL: {message}", file=sys.stderr)
+    return 1
+
+
+def sha256_file(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as handle:
+        for chunk in iter(lambda: handle.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def run(command: list[str]) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(
+        command,
+        check=False,
+        text=True,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+    )
+
+
+def parse_args(argv: list[str]) -> argparse.Namespace:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--repo-root", type=Path, default=Path(__file__).resolve().parents[2])
+    parser.add_argument("--eshkol-run", type=Path, required=True)
+    return parser.parse_args(argv)
+
+
+def read_json(path: Path) -> dict[str, object]:
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def schema_validation_error(schema: dict[str, object], artifact: dict[str, object]) -> str | None:
+    try:
+        from jsonschema import Draft202012Validator
+        from jsonschema.exceptions import SchemaError, ValidationError
+    except ImportError as exc:
+        return f"jsonschema is required to validate bundle artifact: {exc}"
+
+    try:
+        Draft202012Validator.check_schema(schema)
+        Draft202012Validator(schema).validate(artifact)
+    except SchemaError as exc:
+        return f"ULG closure artifact schema is invalid: {exc.message}"
+    except ValidationError as exc:
+        path = ".".join(str(item) for item in exc.path)
+        location = f" at {path}" if path else ""
+        return f"bundle artifact failed ULG schema validation{location}: {exc.message}"
+    return None
+
+
+def validate_bundle(bundle_dir: Path, name: str, source_type: str) -> str | None:
+    artifact_path = bundle_dir / f"{name}.ulg.json"
+    wasm_path = bundle_dir / f"{name}.wasm"
+    schema_path = bundle_dir / "schemas" / "ulg" / "closure_artifact.schema.json"
+    manifest_path = bundle_dir / "ulg_bundle_manifest.json"
+
+    for path in (artifact_path, wasm_path, schema_path, manifest_path):
+        if not path.exists():
+            return f"bundle path missing: {path}"
+    if wasm_path.read_bytes()[:4] != b"\x00asm":
+        return "staged WASM is missing magic header"
+
+    artifact = read_json(artifact_path)
+    schema = read_json(schema_path)
+    validation_error = schema_validation_error(schema, artifact)
+    if validation_error:
+        return validation_error
+    if artifact["execution"]["module"]["url"] != f"{name}.wasm":
+        return "artifact module URL is not relative to the bundle root"
+    if artifact["execution"]["module"]["sha256"] != f"sha256:{sha256_file(wasm_path)}":
+        return "artifact module hash does not match staged WASM"
+    if artifact["execution"]["serviceWorkerSafe"] is not True:
+        return "artifact is not service-worker safe"
+    if artifact["validity"]["requiresDynamicCode"] is not False:
+        return "artifact unexpectedly requires dynamic code"
+
+    manifest = read_json(manifest_path)
+    if manifest["schema"] != "eshkol.ulg.closure-bundle.v0":
+        return "bundle manifest schema id is wrong"
+    if manifest["source"]["type"] != source_type:
+        return "bundle manifest source type is wrong"
+    if manifest["artifact"]["path"] != f"{name}.ulg.json":
+        return "bundle manifest artifact path is wrong"
+    if manifest["artifact"]["sha256"] != f"sha256:{sha256_file(artifact_path)}":
+        return "bundle manifest artifact hash is wrong"
+    if manifest["module"]["path"] != f"{name}.wasm":
+        return "bundle manifest module path is wrong"
+    if manifest["module"]["sha256"] != f"sha256:{sha256_file(wasm_path)}":
+        return "bundle manifest module hash is wrong"
+    if manifest["schemaSnapshot"]["path"] != "schemas/ulg/closure_artifact.schema.json":
+        return "bundle manifest schema path is wrong"
+    if manifest["schemaSnapshot"]["sha256"] != f"sha256:{sha256_file(schema_path)}":
+        return "bundle manifest schema hash is wrong"
+    if manifest["manualDeploy"]["preserveRelativeUrls"] is not True:
+        return "manual deploy manifest does not require preserved relative URLs"
+    copy_files = set(manifest["manualDeploy"]["copyFiles"])
+    expected = {
+        f"{name}.ulg.json",
+        f"{name}.wasm",
+        "schemas/ulg/closure_artifact.schema.json",
+    }
+    if copy_files != expected:
+        return "manual deploy copyFiles does not match bundle contents"
+    return None
+
+
+def main(argv: list[str]) -> int:
+    args = parse_args(argv)
+    repo_root = args.repo_root.resolve()
+    helper = repo_root / "scripts" / "export_ulg_closure_bundle.py"
+    source = repo_root / "examples" / "hello.esk"
+    if not helper.exists():
+        return fail(f"bundle helper missing: {helper}")
+    if not source.exists():
+        return fail(f"hello example missing: {source}")
+    if not args.eshkol_run.exists():
+        return fail(f"eshkol-run missing: {args.eshkol_run}")
+
+    with tempfile.TemporaryDirectory(prefix="eshkol-ulg-bundle-test-") as tmp:
+        temp_root = Path(tmp)
+        source_bundle = temp_root / "source-bundle"
+        source_result = run(
+            [
+                sys.executable,
+                str(helper),
+                str(source),
+                "--eshkol-run",
+                str(args.eshkol_run),
+                "--output-dir",
+                str(source_bundle),
+                "--name",
+                "hello",
+            ]
+        )
+        if source_result.returncode != 0:
+            return fail("source bundle export failed\n" + source_result.stdout)
+        validation_error = validate_bundle(source_bundle, "hello", "eshkol-source")
+        if validation_error:
+            return fail(validation_error)
+
+        parse_bundle = temp_root / "parse-bundle"
+        parse_result = run(
+            [
+                sys.executable,
+                str(helper),
+                str(source_bundle / "hello.wasm"),
+                "--output-dir",
+                str(parse_bundle),
+                "--name",
+                "hello-parse",
+            ]
+        )
+        if parse_result.returncode != 0:
+            return fail("parse-only bundle export failed\n" + parse_result.stdout)
+        validation_error = validate_bundle(parse_bundle, "hello-parse", "wasm-module")
+        if validation_error:
+            return fail(validation_error)
+
+    print("PASS")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main(sys.argv[1:]))
