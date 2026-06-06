@@ -50,7 +50,8 @@ scripts/emit_ulg_closure_artifact.py \
 ```
 
 For existing `.wasm` inputs the helper does not run the compiler. It only parses
-the WASM header, import section, and export section before writing JSON.
+the WASM header, type/function/import/export sections, and start section before
+writing JSON.
 
 ## Export a Manual Deploy Bundle
 
@@ -69,6 +70,8 @@ The command stages a static bundle:
   URL relative to the artifact file.
 - `build/ulg/hello-bundle/schemas/ulg/closure_artifact.schema.json`: schema
   snapshot copied from this Eshkol checkout.
+- `build/ulg/hello-bundle/eshkol-host-imports.js`: DOM-free host import
+  factory for browser/service-worker instantiation.
 - `build/ulg/hello-bundle/ulg_bundle_manifest.json`: local manifest with file
   paths, byte lengths, SHA-256 hashes, and manual copy notes.
 
@@ -108,6 +111,19 @@ The manual bundle export path is covered by:
 ctest --test-dir build -R '^ulg_closure_bundle_export_test$' --output-on-failure
 ```
 
+The browser host-import surface is covered by:
+
+```bash
+ctest --test-dir build -R '^eshkol_host_imports_smoke_test$' --output-on-failure
+```
+
+That smoke compiles `examples/hello.esk`, instantiates the emitted WASM through
+`site/static/eshkol-host-imports.js`, calls `main(0, 0)`, and checks captured
+host-call/output telemetry. The host-import factory is DOM-free so ULG,
+PeerCompute, or a service worker can reuse it without constructing the website
+runtime. It is still a minimal browser WASM host surface, not a scientific
+closure validator.
+
 ## Artifact Contract
 
 The generated artifact includes the ULG closure schema's required fields:
@@ -116,7 +132,12 @@ The generated artifact includes the ULG closure schema's required fields:
 - `inputs` and `outputs`, with the WASM module recorded as the primary output.
 - `execution.target = wasm32-unknown-unknown`.
 - `execution.imports` and `execution.exports` from the WASM import/export
-  sections.
+  sections, including function signatures when the type section provides them.
+- `execution.hasStartSection`, `execution.startFunctionIndex`, and
+  `execution.wasmMetadata` so a browser or service worker can reject unsafe dry
+  instantiation before providing inert host stubs.
+- `execution.entrySignature` for the selected `entryExport` when it is a
+  function export.
 - `execution.serviceWorkerSafe = true`.
 - `validity.requiresJit = false`, `requiresEval = false`, and
   `requiresDynamicCode = false`.

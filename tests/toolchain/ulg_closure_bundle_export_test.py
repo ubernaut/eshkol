@@ -69,9 +69,10 @@ def validate_bundle(bundle_dir: Path, name: str, source_type: str) -> str | None
     artifact_path = bundle_dir / f"{name}.ulg.json"
     wasm_path = bundle_dir / f"{name}.wasm"
     schema_path = bundle_dir / "schemas" / "ulg" / "closure_artifact.schema.json"
+    host_imports_path = bundle_dir / "eshkol-host-imports.js"
     manifest_path = bundle_dir / "ulg_bundle_manifest.json"
 
-    for path in (artifact_path, wasm_path, schema_path, manifest_path):
+    for path in (artifact_path, wasm_path, schema_path, host_imports_path, manifest_path):
         if not path.exists():
             return f"bundle path missing: {path}"
     if wasm_path.read_bytes()[:4] != b"\x00asm":
@@ -108,6 +109,14 @@ def validate_bundle(bundle_dir: Path, name: str, source_type: str) -> str | None
         return "bundle manifest schema path is wrong"
     if manifest["schemaSnapshot"]["sha256"] != f"sha256:{sha256_file(schema_path)}":
         return "bundle manifest schema hash is wrong"
+    if manifest["hostImports"]["path"] != "eshkol-host-imports.js":
+        return "bundle manifest host imports path is wrong"
+    if manifest["hostImports"]["sha256"] != f"sha256:{sha256_file(host_imports_path)}":
+        return "bundle manifest host imports hash is wrong"
+    if manifest["hostImports"]["domFree"] is not True:
+        return "bundle manifest host imports are not marked DOM-free"
+    if manifest["hostImports"]["factory"] != "createEshkolHostImportObject":
+        return "bundle manifest host import factory is wrong"
     if manifest["manualDeploy"]["preserveRelativeUrls"] is not True:
         return "manual deploy manifest does not require preserved relative URLs"
     copy_files = set(manifest["manualDeploy"]["copyFiles"])
@@ -115,6 +124,7 @@ def validate_bundle(bundle_dir: Path, name: str, source_type: str) -> str | None
         f"{name}.ulg.json",
         f"{name}.wasm",
         "schemas/ulg/closure_artifact.schema.json",
+        "eshkol-host-imports.js",
     }
     if copy_files != expected:
         return "manual deploy copyFiles does not match bundle contents"

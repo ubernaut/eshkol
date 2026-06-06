@@ -2,9 +2,9 @@
 """Stage a static ULG closure bundle for manual deployment.
 
 The bundle contains the emitted ULG closure artifact, its sibling WASM module,
-a copy of Eshkol's repo-local ULG schema snapshot, and a small manifest with
-hashes. It is intentionally local-only: copy the resulting directory with your
-normal deployment tooling.
+a copy of Eshkol's repo-local ULG schema snapshot, the DOM-free browser host
+import factory, and a small manifest with hashes. It is intentionally
+local-only: copy the resulting directory with your normal deployment tooling.
 """
 
 from __future__ import annotations
@@ -23,6 +23,7 @@ from pathlib import Path
 
 BUNDLE_MANIFEST_SCHEMA = "eshkol.ulg.closure-bundle.v0"
 DEFAULT_SCHEMA_RELATIVE_PATH = Path("schemas") / "ulg" / "closure_artifact.schema.json"
+DEFAULT_HOST_IMPORTS_RELATIVE_PATH = Path("eshkol-host-imports.js")
 SAFE_NAME_RE = re.compile(r"^[A-Za-z0-9_.-]+$")
 
 
@@ -115,6 +116,14 @@ def copy_schema(schema_path: Path, output_dir: Path) -> Path:
     return schema_dest
 
 
+def copy_host_imports(host_imports_path: Path, output_dir: Path) -> Path:
+    if not host_imports_path.exists():
+        raise RuntimeError(f"Eshkol host imports JS not found: {host_imports_path}")
+    host_imports_dest = output_dir / DEFAULT_HOST_IMPORTS_RELATIVE_PATH
+    shutil.copy2(host_imports_path, host_imports_dest)
+    return host_imports_dest
+
+
 def write_bundle_manifest(
     *,
     manifest_path: Path,
@@ -123,11 +132,13 @@ def write_bundle_manifest(
     artifact_path: Path,
     wasm_path: Path,
     schema_path: Path,
+    host_imports_path: Path,
     helper_command: list[str],
 ) -> None:
     artifact_rel = artifact_path.relative_to(manifest_path.parent).as_posix()
     wasm_rel = wasm_path.relative_to(manifest_path.parent).as_posix()
     schema_rel = schema_path.relative_to(manifest_path.parent).as_posix()
+    host_imports_rel = host_imports_path.relative_to(manifest_path.parent).as_posix()
     manifest = {
         "schema": BUNDLE_MANIFEST_SCHEMA,
         "createdAt": dt.datetime.now(dt.timezone.utc).isoformat().replace("+00:00", "Z"),
@@ -150,12 +161,21 @@ def write_bundle_manifest(
             "sha256": f"sha256:{sha256_file(schema_path)}",
             "byteLength": schema_path.stat().st_size,
         },
+        "hostImports": {
+            "path": host_imports_rel,
+            "sha256": f"sha256:{sha256_file(host_imports_path)}",
+            "byteLength": host_imports_path.stat().st_size,
+            "global": "EshkolHostImports",
+            "factory": "createEshkolHostImportObject",
+            "domFree": True,
+        },
         "manualDeploy": {
-            "copyFiles": [artifact_rel, wasm_rel, schema_rel],
+            "copyFiles": [artifact_rel, wasm_rel, schema_rel, host_imports_rel],
             "preserveRelativeUrls": True,
             "notes": [
                 "Serve or precache the artifact JSON and WASM module from the same directory.",
                 "The artifact's execution.module.url is relative to the artifact JSON file.",
+                "The host import JS is a DOM-free factory for browser/service-worker instantiation.",
             ],
         },
         "commands": {
@@ -209,6 +229,7 @@ def main(argv: list[str]) -> int:
     artifact_path = output_dir / f"{name}.ulg.json"
     wasm_path = output_dir / f"{name}.wasm"
     schema_path = (args.schema or (repo_root / DEFAULT_SCHEMA_RELATIVE_PATH)).resolve()
+    host_imports_path = (repo_root / "site" / "static" / "eshkol-host-imports.js").resolve()
     helper_path = (args.artifact_helper or (repo_root / "scripts" / "emit_ulg_closure_artifact.py")).resolve()
 
     if not helper_path.exists():
@@ -223,6 +244,7 @@ def main(argv: list[str]) -> int:
         helper_input = wasm_path
 
     schema_dest = copy_schema(schema_path, output_dir)
+    host_imports_dest = copy_host_imports(host_imports_path, output_dir)
     helper_command = build_helper_command(
         helper_path=helper_path,
         input_path=helper_input,
@@ -245,6 +267,7 @@ def main(argv: list[str]) -> int:
         artifact_path=artifact_path,
         wasm_path=wasm_path,
         schema_path=schema_dest,
+        host_imports_path=host_imports_dest,
         helper_command=helper_command,
     )
 
@@ -252,6 +275,7 @@ def main(argv: list[str]) -> int:
     print(f"  artifact: {artifact_path.name}")
     print(f"  module:   {wasm_path.name}")
     print(f"  schema:   {schema_dest.relative_to(output_dir).as_posix()}")
+    print(f"  imports:  {host_imports_dest.relative_to(output_dir).as_posix()}")
     print(f"  manifest: {manifest_path.name}")
     return 0
 
