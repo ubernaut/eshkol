@@ -269,6 +269,25 @@ def display_path(path: Path) -> str:
         return path.as_posix()
 
 
+def utc_now_string() -> str:
+    return dt.datetime.now(dt.timezone.utc).isoformat().replace("+00:00", "Z")
+
+
+def normalize_created_at(raw: str | None) -> str:
+    if raw is None:
+        return utc_now_string()
+    value = raw.strip()
+    if not value:
+        raise RuntimeError("--created-at must not be empty")
+    try:
+        parsed = dt.datetime.fromisoformat(value.replace("Z", "+00:00"))
+    except ValueError as exc:
+        raise RuntimeError("--created-at must be an ISO-8601 timestamp") from exc
+    if parsed.tzinfo is None:
+        raise RuntimeError("--created-at must include a timezone offset or Z")
+    return parsed.astimezone(dt.timezone.utc).isoformat().replace("+00:00", "Z")
+
+
 def json_type_label(expected_type: type) -> str:
     return {
         dict: "object",
@@ -410,6 +429,7 @@ def build_artifact(
     validation: dict[str, object] | None,
     uncertainty: dict[str, object] | None,
     derivatives: list[object] | None,
+    created_at: str,
 ) -> dict[str, object]:
     wasm_hash = sha256_file(wasm_path)
     wasm_size = wasm_path.stat().st_size
@@ -492,7 +512,7 @@ def build_artifact(
             "methodHash": f"sha256:{method_hash}",
             "inputHash": f"sha256:{source_hash or wasm_hash}",
             "codeVersion": TOOL_VERSION,
-            "createdAt": dt.datetime.now(dt.timezone.utc).isoformat().replace("+00:00", "Z"),
+            "createdAt": created_at,
             "compileCommand": compile_command,
             "notes": [
                 "Generated from Eshkol AOT WASM output.",
@@ -537,6 +557,10 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     parser.add_argument("--uncertainty-json", help="JSON object or JSON file path for uncertainty")
     parser.add_argument("--derivatives-json", help="JSON array or JSON file path for derivatives")
     parser.add_argument(
+        "--created-at",
+        help="ISO-8601 creation timestamp for reproducible artifact metadata; defaults to current UTC time",
+    )
+    parser.add_argument(
         "--require-export",
         action="append",
         default=[],
@@ -556,6 +580,7 @@ def main(argv: list[str]) -> int:
     input_path = args.input
     artifact_path = args.artifact
     artifact_path.parent.mkdir(parents=True, exist_ok=True)
+    created_at = normalize_created_at(args.created_at)
     metadata = load_optional_json_argument(args.metadata_json, dict, "--metadata-json") or {}
     unsupported = sorted(set(metadata) - SUPPORTED_METADATA_FIELDS)
     if unsupported:
@@ -611,6 +636,7 @@ def main(argv: list[str]) -> int:
         validation=cli_validation if cli_validation is not None else metadata_validation,
         uncertainty=cli_uncertainty if cli_uncertainty is not None else metadata_uncertainty,
         derivatives=cli_derivatives if cli_derivatives is not None else metadata_derivatives,
+        created_at=created_at,
     )
     artifact_path.write_text(json.dumps(artifact, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     print(f"Wrote ULG closure artifact: {artifact_path}")
