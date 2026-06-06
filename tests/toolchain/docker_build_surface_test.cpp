@@ -78,6 +78,8 @@ int main(int argc, char** argv) {
                          "Docker build script creates a unique package staging directory") &&
          expect_contains(script, "tar -czvf \"$ARCH_OUTPUT/$TARBALL_NAME\" -C \"$PKG_STAGE\" .",
                          "Docker build script tars from the validated package staging directory") &&
+         expect_contains(script, "cp -r \"$PROJECT_ROOT/schemas\" \"$PKG_STAGE/share/eshkol/\"",
+                         "Docker build script packages Eshkol schemas") &&
          expect_contains(script, "remove_package_stage \"$PKG_STAGE\" \"$ARCH_OUTPUT\"",
                          "Docker build script removes only the guarded package staging directory");
 

@@ -84,6 +84,8 @@ int main(int argc, char** argv) {
                          "macOS build script creates unique universal package staging") &&
          expect_contains(script, "tar -czvf \"$tarball\" -C \"$pkg_stage\" .",
                          "macOS build script tars from the validated package staging directory") &&
+         expect_contains(script, "[ -d schemas ] && cp -r schemas \"$pkg_stage/share/eshkol/\"",
+                         "macOS build script packages Eshkol schemas") &&
          expect_contains(script, "remove_package_stage \"$pkg_stage\" \"$pkg_dir\"",
                          "macOS build script removes guarded per-arch package staging") &&
          expect_contains(script, "remove_package_stage \"$pkg_stage\" \"$universal_dir\"",
