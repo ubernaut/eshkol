@@ -64,6 +64,91 @@ def read_json(path: Path) -> dict[str, object]:
     return json.loads(path.read_text(encoding="utf-8"))
 
 
+def compute_contract_hash(contract: dict[str, object]) -> str:
+    canonical = json.loads(json.dumps(contract))
+    canonical.pop("contractHash", None)
+    payload = json.dumps(canonical, sort_keys=True, separators=(",", ":")).encode("utf-8")
+    return f"sha256:{hashlib.sha256(payload).hexdigest()}"
+
+
+def validate_linear_memory_binding(contract: dict[str, object]) -> str | None:
+    binding = contract.get("linearMemoryBinding", {})
+    if binding.get("schema") != "eshkol.ulg.tensor-linear-memory-binding.v0":
+        return "magnetar linear memory binding schema is wrong"
+    if binding.get("status") != "host-layout-smoke-bound-not-consumed":
+        return "magnetar linear memory binding overstates status"
+    if binding.get("runtimeStatus") != "host-layout-smoke-only":
+        return "magnetar linear memory binding runtime status is wrong"
+    if binding.get("executionClaim") != "tensor-buffer-layout-only":
+        return "magnetar linear memory binding execution claim is wrong"
+    if binding.get("entryExportConsumesOffsets") is not False:
+        return "magnetar linear memory binding overstates entry export consumption"
+    if binding.get("scientificValidation") is not False or binding.get("fullPhysicsValidation") is not False:
+        return "magnetar linear memory binding overstates physics validation"
+    memory_import = binding.get("memoryImport", {})
+    expected_memory = {
+        "module": "env",
+        "name": "__linear_memory",
+        "pageSizeBytes": 65536,
+        "minimumPages": 3,
+        "baseOffset": 131072,
+        "totalByteLength": 168,
+        "byteOrder": "little-endian",
+    }
+    for key, value in expected_memory.items():
+        if memory_import.get(key) != value:
+            return f"magnetar linear memory import {key} is wrong"
+    if binding.get("elementType") != "f64" or binding.get("elementByteLength") != 8:
+        return "magnetar linear memory element ABI is wrong"
+    if binding.get("alignmentBytes") != 8:
+        return "magnetar linear memory alignment is wrong"
+
+    expected_ranges = [
+        ("magnetar-state-vector", "input", [8], 131072, 64, 16384, 8),
+        ("closure-control-vector", "input", [4], 131136, 32, 16392, 4),
+        ("magnetar-closure-update", "output", [8], 131168, 64, 16396, 8),
+        ("closure-residual", "output", [1], 131232, 8, 16404, 1),
+    ]
+    tensors = binding.get("tensors", [])
+    if len(tensors) != len(expected_ranges):
+        return "magnetar linear memory tensor range count is wrong"
+    descriptors = contract.get("tensorDescriptors", {})
+    occupied: list[tuple[int, int, str]] = []
+    for tensor, expected in zip(tensors, expected_ranges):
+        tensor_id, direction, shape, byte_offset, byte_length, element_offset, element_count = expected
+        descriptor = descriptors.get(tensor_id, {})
+        if tensor.get("id") != tensor_id:
+            return "magnetar linear memory tensor id order is wrong"
+        if tensor.get("direction") != direction:
+            return f"magnetar linear memory {tensor_id} direction is wrong"
+        if tensor.get("dtype") != "f64" or tensor.get("layout") != "dense-row-major":
+            return f"magnetar linear memory {tensor_id} dtype/layout is wrong"
+        if tensor.get("shape") != shape:
+            return f"magnetar linear memory {tensor_id} shape is wrong"
+        if tensor.get("byteOffset") != byte_offset or tensor.get("byteLength") != byte_length:
+            return f"magnetar linear memory {tensor_id} byte range is wrong"
+        if tensor.get("elementOffset") != element_offset or tensor.get("elementCount") != element_count:
+            return f"magnetar linear memory {tensor_id} element range is wrong"
+        if tensor.get("consumedByEntryExport") is not False:
+            return f"magnetar linear memory {tensor_id} overstates entry export consumption"
+        if descriptor.get("byteLength") != byte_length or descriptor.get("componentCount") != element_count:
+            return f"magnetar linear memory {tensor_id} diverges from tensor descriptor"
+        occupied.append((byte_offset, byte_offset + byte_length, tensor_id))
+    for previous, current in zip(sorted(occupied), sorted(occupied)[1:]):
+        if previous[1] > current[0]:
+            return f"magnetar linear memory ranges overlap: {previous[2]} and {current[2]}"
+    if max(end for _, end, _ in occupied) - memory_import.get("baseOffset") != memory_import.get("totalByteLength"):
+        return "magnetar linear memory total byte length is wrong"
+    smoke_binding = binding.get("smokeBinding", {})
+    if smoke_binding.get("status") != "host-layout-smoke-passed":
+        return "magnetar linear memory smoke binding status is wrong"
+    if smoke_binding.get("outputInitialization") != "host-smoke-only-not-entry-export-produced":
+        return "magnetar linear memory smoke output initialization is wrong"
+    if smoke_binding.get("scientificValidation") is not False:
+        return "magnetar linear memory smoke binding overstates scientific validation"
+    return None
+
+
 def load_artifact_helper(repo_root: Path):
     helper_path = repo_root / "scripts" / "emit_ulg_closure_artifact.py"
     spec = importlib.util.spec_from_file_location("emit_ulg_closure_artifact", helper_path)
@@ -378,12 +463,24 @@ def validate_artifact(artifact: dict[str, object], source_path: Path) -> str | N
         return "magnetar production handler boundary lost host import requirement"
     if host_imports.get("factory") != "createEshkolHostImportObject":
         return "magnetar production handler boundary host import factory is wrong"
+    tensor_memory_binding = production_boundary.get("tensorMemoryBinding", {})
+    if tensor_memory_binding.get("source") != (
+        "validation.closureDescriptor.descriptorBinding.closureTensorRuntimeContract.linearMemoryBinding"
+    ):
+        return "magnetar production handler boundary tensor memory binding source is wrong"
+    if tensor_memory_binding.get("status") != "host-layout-smoke-bound-not-consumed":
+        return "magnetar production handler boundary tensor memory binding status is wrong"
+    if tensor_memory_binding.get("executionClaim") != "tensor-buffer-layout-only":
+        return "magnetar production handler boundary tensor memory binding claim is wrong"
+    if tensor_memory_binding.get("entryExportConsumesOffsets") is not False:
+        return "magnetar production handler boundary overstates tensor entry consumption"
     if production_boundary.get("allowedExecutionClaims") != ["metadata-and-smoke-output-only"]:
         return "magnetar production handler boundary execution claim allowlist is wrong"
     production_blockers = set(production_boundary.get("blockers", []))
     required_production_blockers = {
         "production-magnetar-handler-not-implemented",
         "wasm-tensor-memory-binding-not-executed",
+        "wasm-entry-export-does-not-consume-tensor-offsets",
         "full-physics-validation-not-run",
     }
     if not required_production_blockers.issubset(production_blockers):
@@ -442,7 +539,11 @@ def validate_artifact(artifact: dict[str, object], source_path: Path) -> str | N
         return "magnetar tensor runtime sample-shape validation count is wrong"
     if sample_shape_validation.get("scientificValidation") is not False:
         return "magnetar tensor runtime sample-shape validation overstates scientific validation"
-    if tensor_runtime_contract.get("contractHash") != "sha256:4b0d9c61ae83f1695978fd2f6b918bdbcab1ccca550b520c0467e7159c805d28":
+    linear_memory_error = validate_linear_memory_binding(tensor_runtime_contract)
+    if linear_memory_error:
+        return linear_memory_error
+    expected_contract_hash = compute_contract_hash(tensor_runtime_contract)
+    if tensor_runtime_contract.get("contractHash") != expected_contract_hash:
         return "magnetar tensor runtime contract hash is wrong"
     if tensor_runtime_contract.get("runtimeStatus") != "declared-not-executed":
         return "magnetar tensor runtime contract overstates execution"
@@ -453,10 +554,16 @@ def validate_artifact(artifact: dict[str, object], source_path: Path) -> str | N
     runtime_binding = descriptor_binding.get("runtimeBinding", {})
     if runtime_binding.get("runtimeStatus") != "declared-not-executed":
         return "magnetar runtime binding overstates execution"
+    if runtime_binding.get("linearMemoryBindingStatus") != "host-layout-smoke-bound-not-consumed":
+        return "magnetar runtime binding linear memory status is wrong"
+    if runtime_binding.get("entryExportConsumesOffsets") is not False:
+        return "magnetar runtime binding overstates entry export consumption"
     if runtime_binding.get("derivativeStatus") != "declared-not-computed":
         return "magnetar runtime binding overstates derivative computation"
     if runtime_binding.get("scientificValidation") is not False:
         return "magnetar runtime binding overstates scientific validation"
+    if runtime_binding.get("fullPhysicsValidation") is not False:
+        return "magnetar runtime binding overstates full physics validation"
 
     uncertainty = artifact.get("uncertainty", {})
     if uncertainty.get("model") != "descriptor-only":
@@ -656,6 +763,37 @@ def main(argv: list[str]) -> int:
             return fail("magnetar production handler runtime overclaim was not rejected")
         if "productionHandlerBoundary.runtimeExecution" not in bad_handler_result.stdout:
             return fail("magnetar production handler overclaim rejection did not name runtimeExecution")
+
+        bad_linear_metadata = Path(tmp) / "bad_linear_memory_binding.ulg-metadata.json"
+        bad_linear_json = read_json(metadata)
+        bad_linear_json["validation"]["closureDescriptor"]["descriptorBinding"]["closureTensorRuntimeContract"][
+            "linearMemoryBinding"
+        ]["entryExportConsumesOffsets"] = True
+        bad_linear_metadata.write_text(json.dumps(bad_linear_json), encoding="utf-8")
+        bad_linear_bundle_dir = Path(tmp) / "bad-linear-bundle"
+        bad_linear_result = run(
+            [
+                sys.executable,
+                str(helper),
+                str(source),
+                "--eshkol-run",
+                str(args.eshkol_run),
+                "--output-dir",
+                str(bad_linear_bundle_dir),
+                "--name",
+                "magnetar-closure",
+                "--metadata-json",
+                str(bad_linear_metadata),
+                "--require-export",
+                "main",
+                "--created-at",
+                FIXED_CREATED_AT,
+            ]
+        )
+        if bad_linear_result.returncode == 0:
+            return fail("magnetar linear memory entry-consumption overclaim was not rejected")
+        if "linearMemoryBinding.entryExportConsumesOffsets" not in bad_linear_result.stdout:
+            return fail("magnetar linear memory overclaim rejection did not name entryExportConsumesOffsets")
 
         bad_source = Path(tmp) / "bad_magnetar_closure.esk"
         bad_metadata = Path(tmp) / "magnetar_closure.ulg-metadata.json"

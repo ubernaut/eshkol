@@ -331,13 +331,24 @@
         "closureTensorRuntimeContract": { "$ref": "#/$defs/closureTensorRuntimeContract" },
         "runtimeBinding": {
           "type": "object",
-          "required": ["schema", "runtimeStatus", "derivativeStatus", "scientificValidation"],
+          "required": [
+            "schema",
+            "runtimeStatus",
+            "linearMemoryBindingStatus",
+            "entryExportConsumesOffsets",
+            "derivativeStatus",
+            "scientificValidation",
+            "fullPhysicsValidation"
+          ],
           "additionalProperties": true,
           "properties": {
             "schema": { "const": "eshkol.ulg.magnetar-closure-runtime-binding.v0" },
             "runtimeStatus": { "const": "declared-not-executed" },
+            "linearMemoryBindingStatus": { "const": "host-layout-smoke-bound-not-consumed" },
+            "entryExportConsumesOffsets": { "const": false },
             "derivativeStatus": { "const": "declared-not-computed" },
-            "scientificValidation": { "const": false }
+            "scientificValidation": { "const": false },
+            "fullPhysicsValidation": { "const": false }
           }
         }
       }
@@ -359,6 +370,7 @@
         "outputTensorIds",
         "moduleRef",
         "hostImports",
+        "tensorMemoryBinding",
         "allowedExecutionClaims",
         "blockers",
         "derivativeStatus",
@@ -399,12 +411,26 @@
             "factory": { "const": "createEshkolHostImportObject" }
           }
         },
+        "tensorMemoryBinding": {
+          "type": "object",
+          "required": ["source", "status", "executionClaim", "entryExportConsumesOffsets"],
+          "additionalProperties": true,
+          "properties": {
+            "source": {
+              "const": "validation.closureDescriptor.descriptorBinding.closureTensorRuntimeContract.linearMemoryBinding"
+            },
+            "status": { "const": "host-layout-smoke-bound-not-consumed" },
+            "executionClaim": { "const": "tensor-buffer-layout-only" },
+            "entryExportConsumesOffsets": { "const": false }
+          }
+        },
         "allowedExecutionClaims": { "const": ["metadata-and-smoke-output-only"] },
         "blockers": {
           "type": "array",
           "contains": { "const": "production-magnetar-handler-not-implemented" },
           "allOf": [
             { "contains": { "const": "wasm-tensor-memory-binding-not-executed" } },
+            { "contains": { "const": "wasm-entry-export-does-not-consume-tensor-offsets" } },
             { "contains": { "const": "full-physics-validation-not-run" } }
           ]
         },
@@ -430,6 +456,7 @@
         "tensorDescriptors",
         "interpolationTable",
         "sampleShapeValidation",
+        "linearMemoryBinding",
         "contractHash",
         "runtimeStatus",
         "scientificValidation",
@@ -508,12 +535,203 @@
             "scientificValidation": { "const": false }
           }
         },
+        "linearMemoryBinding": { "$ref": "#/$defs/linearMemoryBinding" },
         "contractHash": {
-          "const": "sha256:4b0d9c61ae83f1695978fd2f6b918bdbcab1ccca550b520c0467e7159c805d28"
+          "const": "sha256:e1b4c9e5c8f71aa1fbe57042ce5b38f87f826290b29dd8af04f321b643449c55"
         },
+        "hashSource": { "const": "canonical-json-without-contractHash" },
         "runtimeStatus": { "const": "declared-not-executed" },
         "scientificValidation": { "const": false },
         "fullPhysicsValidation": { "const": false }
+      }
+    },
+    "linearMemoryBinding": {
+      "type": "object",
+      "required": [
+        "schema",
+        "bindingId",
+        "status",
+        "runtimeStatus",
+        "executionClaim",
+        "entryExportConsumesOffsets",
+        "memoryImport",
+        "elementType",
+        "elementByteLength",
+        "alignmentBytes",
+        "tensors",
+        "smokeBinding",
+        "scientificValidation",
+        "fullPhysicsValidation",
+        "fullFidelityMagnetarSimulation"
+      ],
+      "additionalProperties": true,
+      "properties": {
+        "schema": { "const": "eshkol.ulg.tensor-linear-memory-binding.v0" },
+        "bindingId": { "const": "eshkol:magnetar-closure-linear-memory-binding:v0" },
+        "status": { "const": "host-layout-smoke-bound-not-consumed" },
+        "runtimeStatus": { "const": "host-layout-smoke-only" },
+        "executionClaim": { "const": "tensor-buffer-layout-only" },
+        "entryExportConsumesOffsets": { "const": false },
+        "memoryImport": {
+          "type": "object",
+          "required": [
+            "module",
+            "name",
+            "pageSizeBytes",
+            "minimumPages",
+            "baseOffset",
+            "totalByteLength",
+            "byteOrder"
+          ],
+          "additionalProperties": true,
+          "properties": {
+            "module": { "const": "env" },
+            "name": { "const": "__linear_memory" },
+            "pageSizeBytes": { "const": 65536 },
+            "minimumPages": { "const": 3 },
+            "baseOffset": { "const": 131072 },
+            "totalByteLength": { "const": 168 },
+            "byteOrder": { "const": "little-endian" }
+          }
+        },
+        "elementType": { "const": "f64" },
+        "elementByteLength": { "const": 8 },
+        "alignmentBytes": { "const": 8 },
+        "tensors": {
+          "type": "array",
+          "prefixItems": [
+            { "$ref": "#/$defs/linearMemoryStateTensorRange" },
+            { "$ref": "#/$defs/linearMemoryControlTensorRange" },
+            { "$ref": "#/$defs/linearMemoryUpdateTensorRange" },
+            { "$ref": "#/$defs/linearMemoryResidualTensorRange" }
+          ],
+          "minItems": 4,
+          "maxItems": 4
+        },
+        "smokeBinding": { "$ref": "#/$defs/linearMemorySmokeBinding" },
+        "scientificValidation": { "const": false },
+        "fullPhysicsValidation": { "const": false },
+        "fullFidelityMagnetarSimulation": { "const": false }
+      }
+    },
+    "linearMemoryTensorRange": {
+      "type": "object",
+      "required": [
+        "id",
+        "direction",
+        "dtype",
+        "shape",
+        "layout",
+        "byteOffset",
+        "byteLength",
+        "elementOffset",
+        "elementCount",
+        "source",
+        "consumedByEntryExport"
+      ],
+      "additionalProperties": true,
+      "properties": {
+        "dtype": { "const": "f64" },
+        "layout": { "const": "dense-row-major" },
+        "consumedByEntryExport": { "const": false }
+      }
+    },
+    "linearMemoryStateTensorRange": {
+      "allOf": [
+        { "$ref": "#/$defs/linearMemoryTensorRange" },
+        {
+          "type": "object",
+          "properties": {
+            "id": { "const": "magnetar-state-vector" },
+            "direction": { "const": "input" },
+            "shape": { "const": [8] },
+            "byteOffset": { "const": 131072 },
+            "byteLength": { "const": 64 },
+            "elementOffset": { "const": 16384 },
+            "elementCount": { "const": 8 },
+            "source": { "const": "tensorDescriptors.magnetar-state-vector" }
+          }
+        }
+      ]
+    },
+    "linearMemoryControlTensorRange": {
+      "allOf": [
+        { "$ref": "#/$defs/linearMemoryTensorRange" },
+        {
+          "type": "object",
+          "properties": {
+            "id": { "const": "closure-control-vector" },
+            "direction": { "const": "input" },
+            "shape": { "const": [4] },
+            "byteOffset": { "const": 131136 },
+            "byteLength": { "const": 32 },
+            "elementOffset": { "const": 16392 },
+            "elementCount": { "const": 4 },
+            "source": { "const": "tensorDescriptors.closure-control-vector" }
+          }
+        }
+      ]
+    },
+    "linearMemoryUpdateTensorRange": {
+      "allOf": [
+        { "$ref": "#/$defs/linearMemoryTensorRange" },
+        {
+          "type": "object",
+          "properties": {
+            "id": { "const": "magnetar-closure-update" },
+            "direction": { "const": "output" },
+            "shape": { "const": [8] },
+            "byteOffset": { "const": 131168 },
+            "byteLength": { "const": 64 },
+            "elementOffset": { "const": 16396 },
+            "elementCount": { "const": 8 },
+            "source": { "const": "tensorDescriptors.magnetar-closure-update" }
+          }
+        }
+      ]
+    },
+    "linearMemoryResidualTensorRange": {
+      "allOf": [
+        { "$ref": "#/$defs/linearMemoryTensorRange" },
+        {
+          "type": "object",
+          "properties": {
+            "id": { "const": "closure-residual" },
+            "direction": { "const": "output" },
+            "shape": { "const": [1] },
+            "byteOffset": { "const": 131232 },
+            "byteLength": { "const": 8 },
+            "elementOffset": { "const": 16404 },
+            "elementCount": { "const": 1 },
+            "source": { "const": "tensorDescriptors.closure-residual" }
+          }
+        }
+      ]
+    },
+    "linearMemorySmokeBinding": {
+      "type": "object",
+      "required": [
+        "schema",
+        "status",
+        "sampleSource",
+        "writeTensorIds",
+        "readbackTensorIds",
+        "outputTensorIds",
+        "outputInitialization",
+        "scientificValidation"
+      ],
+      "additionalProperties": true,
+      "properties": {
+        "schema": { "const": "eshkol.ulg.tensor-linear-memory-smoke-binding.v0" },
+        "status": { "const": "host-layout-smoke-passed" },
+        "sampleSource": {
+          "const": "validation.closureDescriptor.descriptorBinding.ulgInterpolationTable.samples[0]"
+        },
+        "writeTensorIds": { "const": ["magnetar-state-vector", "closure-control-vector"] },
+        "readbackTensorIds": { "const": ["magnetar-state-vector", "closure-control-vector"] },
+        "outputTensorIds": { "const": ["magnetar-closure-update", "closure-residual"] },
+        "outputInitialization": { "const": "host-smoke-only-not-entry-export-produced" },
+        "scientificValidation": { "const": false }
       }
     },
     "compactTensorDescriptor": {
