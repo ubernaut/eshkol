@@ -125,6 +125,57 @@ def validate_artifact(artifact: dict[str, object]) -> str | None:
         return "magnetar tensor input contract is wrong"
     if tensor_contract.get("outputIds") != ["magnetar-closure-update", "closure-residual"]:
         return "magnetar tensor output contract is wrong"
+    if "nextContractFields" in descriptor:
+        return "magnetar descriptor still carries placeholder nextContractFields"
+    descriptor_binding = descriptor.get("descriptorBinding", {})
+    if descriptor_binding.get("schema") != "eshkol.ulg.magnetar-closure-descriptor-binding.v0":
+        return "magnetar descriptor binding schema is wrong"
+    handoff_envelope = descriptor_binding.get("handoffEnvelope", {})
+    if handoff_envelope.get("schema") != "peercompute.ulg.handoff-service-envelope.v0":
+        return "magnetar descriptor binding did not name PeerCompute handoff envelope schema"
+    if handoff_envelope.get("transferManifestSchema") != "peercompute.ulg.handoff-transfer-manifest.v0":
+        return "magnetar descriptor binding did not name PeerCompute transfer manifest schema"
+    if handoff_envelope.get("contentAddressing") != "required":
+        return "magnetar descriptor binding did not require content addressing"
+    interpolation = descriptor_binding.get("ulgInterpolationTable", {})
+    if interpolation.get("id") != "ulg:magnetar-radial-cell-interpolation-table:v0":
+        return "magnetar interpolation table id is wrong"
+    if interpolation.get("status") != "declared-not-computed":
+        return "magnetar interpolation table overstates computed status"
+    moonlab_suite = descriptor_binding.get("moonlabNormalizedReferenceSuite", {})
+    if moonlab_suite.get("schema") != "moonlab.magnetar.normalized-reference-suite.v0":
+        return "magnetar descriptor binding did not name MoonLab normalized suite schema"
+    if moonlab_suite.get("contentHash") != "sha256:5cef4349b2bdbfe619ca60a00de91297f4b0b3c050cc1a82858f61f6c2941de3":
+        return "magnetar descriptor binding MoonLab suite hash is wrong"
+    if moonlab_suite.get("ready") is not True:
+        return "magnetar descriptor binding MoonLab suite was not marked ready"
+    expected_references = [
+        "magnetosphere-mhd-reference",
+        "pic-kinetic-plasma-reference",
+        "radiation-transport-reference",
+        "relativistic-correction-reference",
+    ]
+    if moonlab_suite.get("referenceIds") != expected_references:
+        return "magnetar descriptor binding MoonLab reference ids are wrong"
+    sample_ids = descriptor_binding.get("moonlabClosureSurfaceSampleIds", [])
+    if len(sample_ids) != 4 or not all(str(item).startswith("moonlab:") for item in sample_ids):
+        return "magnetar descriptor binding MoonLab surface samples are wrong"
+    product_binding = descriptor_binding.get("peercomputeProductTopologyBinding", {})
+    if product_binding.get("schema") != "peercompute.multiscale.product-topology-binding.v0":
+        return "magnetar product topology binding schema is wrong"
+    if product_binding.get("handoffEnvelopeSchema") != "peercompute.ulg.handoff-service-envelope.v0":
+        return "magnetar product topology binding did not name handoff envelope schema"
+    if product_binding.get("status") != "descriptor-bound-not-executed":
+        return "magnetar product topology binding overstates execution"
+    if product_binding.get("scientificValidation") is not False:
+        return "magnetar product topology binding overstates scientific validation"
+    runtime_binding = descriptor_binding.get("runtimeBinding", {})
+    if runtime_binding.get("runtimeStatus") != "declared-not-executed":
+        return "magnetar runtime binding overstates execution"
+    if runtime_binding.get("derivativeStatus") != "declared-not-computed":
+        return "magnetar runtime binding overstates derivative computation"
+    if runtime_binding.get("scientificValidation") is not False:
+        return "magnetar runtime binding overstates scientific validation"
 
     uncertainty = artifact.get("uncertainty", {})
     if uncertainty.get("model") != "descriptor-only":

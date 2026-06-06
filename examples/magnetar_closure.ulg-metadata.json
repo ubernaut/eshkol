@@ -81,11 +81,81 @@
         "coordinateSystem": "normalized-radial-cell",
         "interpolation": "not-declared"
       },
-      "nextContractFields": [
-        "ulgInterpolationTableId",
-        "moonlabClosureSurfaceSampleIds",
-        "peercomputeProductTopologyBinding"
-      ],
+      "descriptorBinding": {
+        "schema": "eshkol.ulg.magnetar-closure-descriptor-binding.v0",
+        "bindingId": "eshkol:magnetar-closure-descriptor-binding:v0",
+        "handoffEnvelope": {
+          "schema": "peercompute.ulg.handoff-service-envelope.v0",
+          "sourceSchema": "peercompute.ulg.demo-handoff.v0",
+          "adapterSchema": "peercompute.ulg.demo-handoff-adapter.v0",
+          "transferManifestSchema": "peercompute.ulg.handoff-transfer-manifest.v0",
+          "artifactKind": "closure",
+          "sourceService": "eshkol",
+          "contentAddressing": "required",
+          "relaySafeTransfer": "required"
+        },
+        "ulgInterpolationTable": {
+          "id": "ulg:magnetar-radial-cell-interpolation-table:v0",
+          "status": "declared-not-computed",
+          "coordinateSystem": "normalized-radial-cell",
+          "inputTensorIds": [
+            "magnetar-state-vector",
+            "closure-control-vector"
+          ],
+          "outputTensorIds": [
+            "magnetar-closure-update",
+            "closure-residual"
+          ]
+        },
+        "moonlabNormalizedReferenceSuite": {
+          "schema": "moonlab.magnetar.normalized-reference-suite.v0",
+          "assetId": "moonlab:magnetar-reference-contracts:normalized-suite:v0",
+          "assetPath": "service-assets/moonlab/magnetar-reference-contracts.json",
+          "contentHash": "sha256:5cef4349b2bdbfe619ca60a00de91297f4b0b3c050cc1a82858f61f6c2941de3",
+          "status": "reference-contract-suite-ready",
+          "ready": true,
+          "referenceIds": [
+            "magnetosphere-mhd-reference",
+            "pic-kinetic-plasma-reference",
+            "radiation-transport-reference",
+            "relativistic-correction-reference"
+          ],
+          "referenceFamilies": [
+            "magnetosphere-mhd",
+            "pic-kinetic-plasma",
+            "radiation-transport",
+            "relativistic-correction"
+          ]
+        },
+        "moonlabClosureSurfaceSampleIds": [
+          "moonlab:magnetosphere-mhd-reference",
+          "moonlab:pic-kinetic-plasma-reference",
+          "moonlab:radiation-transport-reference",
+          "moonlab:relativistic-correction-reference"
+        ],
+        "peercomputeProductTopologyBinding": {
+          "schema": "peercompute.multiscale.product-topology-binding.v0",
+          "bindingId": "peercompute:magnetar-closure-product-topology:v0",
+          "topologyId": "peercompute.multiscale.magnetar-reduced-product-topology.v0",
+          "handoffEnvelopeSchema": "peercompute.ulg.handoff-service-envelope.v0",
+          "inputTensorIds": [
+            "magnetar-state-vector",
+            "closure-control-vector"
+          ],
+          "outputTensorIds": [
+            "magnetar-closure-update",
+            "closure-residual"
+          ],
+          "status": "descriptor-bound-not-executed",
+          "scientificValidation": false
+        },
+        "runtimeBinding": {
+          "schema": "eshkol.ulg.magnetar-closure-runtime-binding.v0",
+          "runtimeStatus": "declared-not-executed",
+          "derivativeStatus": "declared-not-computed",
+          "scientificValidation": false
+        }
+      },
       "scientificValidation": false,
       "notes": [
         "Validates descriptor packaging and WASM export only.",
