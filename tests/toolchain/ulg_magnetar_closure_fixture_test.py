@@ -140,8 +140,40 @@ def validate_artifact(artifact: dict[str, object]) -> str | None:
     interpolation = descriptor_binding.get("ulgInterpolationTable", {})
     if interpolation.get("id") != "ulg:magnetar-radial-cell-interpolation-table:v0":
         return "magnetar interpolation table id is wrong"
-    if interpolation.get("status") != "declared-not-computed":
-        return "magnetar interpolation table overstates computed status"
+    if interpolation.get("schema") != "eshkol.ulg.magnetar-closure-interpolation-table.v0":
+        return "magnetar interpolation table schema is wrong"
+    if interpolation.get("status") != "computed-fixture":
+        return "magnetar interpolation table fixture status was not emitted"
+    if interpolation.get("fixtureScope") != "reduced-smoke-fixture-not-magnetar-physics":
+        return "magnetar interpolation table fixture scope is wrong"
+    if interpolation.get("scientificValidation") is not False:
+        return "magnetar interpolation table overstates scientific validation"
+    if interpolation.get("sampleCount") != 4:
+        return "magnetar interpolation table sample count is wrong"
+    expected_sample_ids = [
+        "moonlab:magnetosphere-mhd-reference",
+        "moonlab:pic-kinetic-plasma-reference",
+        "moonlab:radiation-transport-reference",
+        "moonlab:relativistic-correction-reference",
+    ]
+    if interpolation.get("sampleIds") != expected_sample_ids:
+        return "magnetar interpolation table sample ids are wrong"
+    if interpolation.get("contentHash") != "sha256:82ca16463d7ffe1d170adb266be61c3959b22a6c352751e99f0f510738a14165":
+        return "magnetar interpolation table content hash is wrong"
+    samples = interpolation.get("samples", [])
+    if len(samples) != 4:
+        return "magnetar interpolation table samples were not emitted"
+    if [sample.get("id") for sample in samples] != expected_sample_ids:
+        return "magnetar interpolation table sample payload ids are wrong"
+    first_sample = samples[0]
+    if len(first_sample.get("inputTensors", {}).get("magnetar-state-vector", [])) != 8:
+        return "magnetar interpolation table state-vector sample shape is wrong"
+    if len(first_sample.get("inputTensors", {}).get("closure-control-vector", [])) != 4:
+        return "magnetar interpolation table control-vector sample shape is wrong"
+    if len(first_sample.get("outputTensors", {}).get("magnetar-closure-update", [])) != 8:
+        return "magnetar interpolation table closure-update sample shape is wrong"
+    if len(first_sample.get("outputTensors", {}).get("closure-residual", [])) != 1:
+        return "magnetar interpolation table residual sample shape is wrong"
     moonlab_suite = descriptor_binding.get("moonlabNormalizedReferenceSuite", {})
     if moonlab_suite.get("schema") != "moonlab.magnetar.normalized-reference-suite.v0":
         return "magnetar descriptor binding did not name MoonLab normalized suite schema"

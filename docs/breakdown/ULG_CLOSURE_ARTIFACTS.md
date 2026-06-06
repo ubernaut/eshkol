@@ -151,9 +151,10 @@ The descriptor also carries
 `validation.closureDescriptor.descriptorBinding.schema =
 "eshkol.ulg.magnetar-closure-descriptor-binding.v0"`. That binding names the
 PeerCompute `peercompute.ulg.handoff-service-envelope.v0` relay wrapper, the
-`peercompute.ulg.handoff-transfer-manifest.v0` transfer manifest, the declared
-ULG interpolation-table id, MoonLab's normalized four-family magnetar reference
-suite (`sha256:5cef4349b2bdbfe619ca60a00de91297f4b0b3c050cc1a82858f61f6c2941de3`),
+`peercompute.ulg.handoff-transfer-manifest.v0` transfer manifest, a reduced
+`eshkol.ulg.magnetar-closure-interpolation-table.v0` fixture table, MoonLab's
+normalized four-family magnetar reference suite
+(`sha256:5cef4349b2bdbfe619ca60a00de91297f4b0b3c050cc1a82858f61f6c2941de3`),
 MoonLab closure-surface sample ids, and the reduced PeerCompute product-topology
 binding. Runtime execution and derivative production remain
 `declared-not-executed` / `declared-not-computed`.
@@ -246,10 +247,17 @@ The generated artifact includes the ULG closure schema's required fields:
 - Optional `validation.closureDescriptor.descriptorBinding` metadata. The
   magnetar fixture uses this to bind the descriptor to PeerCompute's durable
   handoff envelope schema, the transfer manifest schema, MoonLab normalized
-  reference-suite identity/hash, declared closure-surface sample ids, a reduced
-  product-topology binding, and explicit declared-not-executed runtime status.
+  reference-suite identity/hash, closure-surface sample ids, a reduced
+  product-topology binding, explicit declared-not-executed runtime status, and a
+  deterministic four-sample
+  `eshkol.ulg.magnetar-closure-interpolation-table.v0` smoke fixture. The table
+  uses `status = "computed-fixture"`,
+  `fixtureScope = "reduced-smoke-fixture-not-magnetar-physics"`,
+  `scientificValidation = false`, `sampleCount = 4`, and content hash
+  `sha256:82ca16463d7ffe1d170adb266be61c3959b22a6c352751e99f0f510738a14165`.
 - `provenance` hashes for the source or input WASM and emitted module.
 
-The helper intentionally does not infer physics tensor descriptors or closure
-interpolation tables yet. Those should be added only after the ULG descriptor
-contract is stable.
+The helper intentionally does not infer scientific physics tensor descriptors or
+validated closure interpolation tables yet. The magnetar table above is a
+deterministic browser handoff fixture only; validated tables should be added only
+after the ULG descriptor contract and physics reference data are stable.
