@@ -104,6 +104,23 @@
       "descriptorBinding": {
         "schema": "eshkol.ulg.magnetar-closure-descriptor-binding.v0",
         "bindingId": "eshkol:magnetar-closure-descriptor-binding:v0",
+        "fidelityRuntimeScope": {
+          "schema": "ulg.magnetar.fidelity-runtime-scope.v0",
+          "fidelityTier": "host-runtime-smoke-fixture",
+          "runtimeScope": "eshkol-host-runtime-smoke-fixture",
+          "readinessClaim": "host-runtime-output-semantics-only",
+          "reducedCalibratedRuntimeFixture": false,
+          "hostRuntimeSmokeFixture": true,
+          "fullFidelityMagnetarSimulation": false,
+          "fullPhysicsValidation": false,
+          "excludedPhysics": [
+            "charge-conserving-pic",
+            "spectral-angular-radiation-transport",
+            "gr-or-grmhd-spacetime-solve",
+            "full-resistive-mhd-or-force-free-magnetosphere",
+            "validated-production-magnetar-closure"
+          ]
+        },
         "handoffEnvelope": {
           "schema": "peercompute.ulg.handoff-service-envelope.v0",
           "sourceSchema": "peercompute.ulg.demo-handoff.v0",
@@ -189,9 +206,26 @@
           "schema": "moonlab.magnetar.normalized-reference-suite.v0",
           "assetId": "moonlab:magnetar-reference-contracts:normalized-suite:v0",
           "assetPath": "service-assets/moonlab/magnetar-reference-contracts.json",
-          "contentHash": "sha256:5cef4349b2bdbfe619ca60a00de91297f4b0b3c050cc1a82858f61f6c2941de3",
+          "contentHash": "sha256:87e078026a9c2233afcccfd5c13f4ceb5d46cd301eb51fa7d0c15ef106a8e029",
           "status": "reference-contract-suite-ready",
           "ready": true,
+          "fidelityRuntimeScope": {
+            "schema": "ulg.magnetar.fidelity-runtime-scope.v0",
+            "fidelityTier": "reduced-calibrated-runtime-fixture",
+            "runtimeScope": "reduced-scalar-reference-suite",
+            "readinessClaim": "integration-tolerance-gate-only",
+            "reducedCalibratedRuntimeFixture": true,
+            "hostRuntimeSmokeFixture": false,
+            "fullFidelityMagnetarSimulation": false,
+            "fullPhysicsValidation": false,
+            "excludedPhysics": [
+              "charge-conserving-pic",
+              "spectral-angular-radiation-transport",
+              "gr-or-grmhd-spacetime-solve",
+              "full-resistive-mhd-or-force-free-magnetosphere",
+              "validated-production-magnetar-closure"
+            ]
+          },
           "referenceIds": [
             "magnetosphere-mhd-reference",
             "pic-kinetic-plasma-reference",

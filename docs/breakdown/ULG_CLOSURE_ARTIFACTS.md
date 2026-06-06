@@ -162,7 +162,7 @@ PeerCompute `peercompute.ulg.handoff-service-envelope.v0` relay wrapper, the
 `peercompute.ulg.handoff-transfer-manifest.v0` transfer manifest, a reduced
 `eshkol.ulg.magnetar-closure-interpolation-table.v0` fixture table, MoonLab's
 normalized four-family magnetar reference suite
-(`sha256:5cef4349b2bdbfe619ca60a00de91297f4b0b3c050cc1a82858f61f6c2941de3`),
+(`sha256:87e078026a9c2233afcccfd5c13f4ceb5d46cd301eb51fa7d0c15ef106a8e029`),
 MoonLab closure-surface sample ids, and the reduced PeerCompute product-topology
 binding. Runtime execution and derivative production remain
 `declared-not-executed` / `declared-not-computed`.
@@ -263,7 +263,10 @@ The generated artifact includes the ULG closure schema's required fields:
   handoff envelope schema, the transfer manifest schema, MoonLab normalized
   reference-suite identity/hash, closure-surface sample ids, a reduced
   product-topology binding, explicit declared-not-executed runtime status, and a
-  deterministic four-sample
+  `ulg.magnetar.fidelity-runtime-scope.v0` object that marks the descriptor as
+  an Eshkol host-runtime smoke fixture with `fullFidelityMagnetarSimulation =
+  false` and `fullPhysicsValidation = false`. It also carries a deterministic
+  four-sample
   `eshkol.ulg.magnetar-closure-interpolation-table.v0` smoke fixture. The table
   uses `status = "computed-fixture"`,
   `fixtureScope = "reduced-smoke-fixture-not-magnetar-physics"`,

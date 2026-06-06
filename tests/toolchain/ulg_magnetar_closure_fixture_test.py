@@ -152,6 +152,22 @@ def validate_artifact(artifact: dict[str, object]) -> str | None:
     descriptor_binding = descriptor.get("descriptorBinding", {})
     if descriptor_binding.get("schema") != "eshkol.ulg.magnetar-closure-descriptor-binding.v0":
         return "magnetar descriptor binding schema is wrong"
+    fidelity_scope = descriptor_binding.get("fidelityRuntimeScope", {})
+    if fidelity_scope.get("schema") != "ulg.magnetar.fidelity-runtime-scope.v0":
+        return "magnetar descriptor binding fidelity/runtime scope schema is wrong"
+    if fidelity_scope.get("runtimeScope") != "eshkol-host-runtime-smoke-fixture":
+        return "magnetar descriptor binding runtime scope is wrong"
+    if fidelity_scope.get("fidelityTier") != "host-runtime-smoke-fixture":
+        return "magnetar descriptor binding fidelity tier is wrong"
+    if fidelity_scope.get("hostRuntimeSmokeFixture") is not True:
+        return "magnetar descriptor binding did not mark host runtime smoke fixture"
+    if fidelity_scope.get("fullFidelityMagnetarSimulation") is not False:
+        return "magnetar descriptor binding overstates full-fidelity simulation"
+    if fidelity_scope.get("fullPhysicsValidation") is not False:
+        return "magnetar descriptor binding overstates full physics validation"
+    excluded_physics = fidelity_scope.get("excludedPhysics", [])
+    if "validated-production-magnetar-closure" not in excluded_physics:
+        return "magnetar descriptor binding did not exclude production closure validation"
     handoff_envelope = descriptor_binding.get("handoffEnvelope", {})
     if handoff_envelope.get("schema") != "peercompute.ulg.handoff-service-envelope.v0":
         return "magnetar descriptor binding did not name PeerCompute handoff envelope schema"
@@ -199,10 +215,19 @@ def validate_artifact(artifact: dict[str, object]) -> str | None:
     moonlab_suite = descriptor_binding.get("moonlabNormalizedReferenceSuite", {})
     if moonlab_suite.get("schema") != "moonlab.magnetar.normalized-reference-suite.v0":
         return "magnetar descriptor binding did not name MoonLab normalized suite schema"
-    if moonlab_suite.get("contentHash") != "sha256:5cef4349b2bdbfe619ca60a00de91297f4b0b3c050cc1a82858f61f6c2941de3":
+    if moonlab_suite.get("contentHash") != "sha256:87e078026a9c2233afcccfd5c13f4ceb5d46cd301eb51fa7d0c15ef106a8e029":
         return "magnetar descriptor binding MoonLab suite hash is wrong"
     if moonlab_suite.get("ready") is not True:
         return "magnetar descriptor binding MoonLab suite was not marked ready"
+    moonlab_scope = moonlab_suite.get("fidelityRuntimeScope", {})
+    if moonlab_scope.get("schema") != "ulg.magnetar.fidelity-runtime-scope.v0":
+        return "magnetar descriptor binding MoonLab suite fidelity/runtime scope schema is wrong"
+    if moonlab_scope.get("runtimeScope") != "reduced-scalar-reference-suite":
+        return "magnetar descriptor binding MoonLab suite runtime scope is wrong"
+    if moonlab_scope.get("fullFidelityMagnetarSimulation") is not False:
+        return "magnetar descriptor binding MoonLab suite overstates full-fidelity simulation"
+    if moonlab_scope.get("fullPhysicsValidation") is not False:
+        return "magnetar descriptor binding MoonLab suite overstates full physics validation"
     expected_references = [
         "magnetosphere-mhd-reference",
         "pic-kinetic-plasma-reference",
