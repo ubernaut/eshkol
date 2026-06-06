@@ -51,6 +51,43 @@ SOURCE_CONTRACT_MARKER = "@define-ulg-closure"
 SOURCE_CONTRACT_FORM = "define-ulg-closure"
 PRODUCTION_HANDLER_BOUNDARY_SCHEMA = "eshkol.ulg.production-handler-boundary.v0"
 PRODUCTION_HANDLER_DISPATCH_SCHEMA = "peercompute.ulg.dispatch-service-handler-context.v0"
+PRODUCTION_HOST_IMPORT_CANDIDATE_SCHEMA = "eshkol.ulg.production-host-import-candidate.v0"
+PRODUCTION_HOST_IMPORT_REQUIRED_NON_STUB_IMPORTS = [
+    "eshkol_is_bignum_tagged",
+    "eshkol_rational_to_double",
+    "eshkol_bignum_to_double",
+    "eshkol_bignum_binary_tagged",
+    "eshkol_is_rational_tagged_ptr",
+    "eshkol_rational_binary_tagged_ptr",
+    "eshkol_bignum_from_overflow",
+    "arena_allocate",
+    "arena_allocate_vector_with_header",
+    "eshkol_shapes_equal",
+    "arena_allocate_tensor_with_header",
+    "eshkol_broadcast_elementwise_f64",
+    "arena_allocate_ad_node_with_header",
+    "arena_tape_add_node",
+    "eshkol_make_exception_with_header",
+    "eshkol_raise",
+    "eshkol_intern_symbol_lookup",
+    "arena_allocate_cons_with_header",
+    "arena_tagged_cons_set_ptr",
+    "arena_tagged_cons_set_int64",
+    "arena_tagged_cons_set_double",
+    "arena_tagged_cons_set_null",
+    "eshkol_lambda_registry_add",
+]
+PRODUCTION_HOST_IMPORT_READINESS_REQUIRES = [
+    "production-magnetar-handler-implementation",
+    "non-stub-host-runtime-imports",
+    "validated-f64-tensor-memory-imports",
+    "full-physics-validation-pass",
+]
+PRODUCTION_HANDLER_REQUIRED_BLOCKERS = [
+    "production-magnetar-handler-not-implemented",
+    "host-imports-are-deterministic-runtime-smoke-stubs-not-production",
+    "full-physics-validation-not-run",
+]
 SOURCE_CONTRACT_REQUIRED_FIELDS = {
     "schema",
     "closureKind",
@@ -864,11 +901,7 @@ def validate_production_handler_boundary(artifact: dict[str, object]) -> None:
         raise RuntimeError("productionHandlerBoundary.allowedExecutionClaims excludes runtime executionClaim")
 
     blockers = boundary.get("blockers")
-    required_blockers = {
-        "production-magnetar-handler-not-implemented",
-        "host-imports-are-deterministic-runtime-smoke-stubs-not-production",
-        "full-physics-validation-not-run",
-    }
+    required_blockers = set(PRODUCTION_HANDLER_REQUIRED_BLOCKERS)
     if not isinstance(blockers, list) or not required_blockers.issubset(set(blockers)):
         raise RuntimeError(
             "productionHandlerBoundary.blockers must include production handler, "
@@ -881,8 +914,63 @@ def validate_production_handler_boundary(artifact: dict[str, object]) -> None:
     require_production_handler_boundary_value(module_ref, "sha256Field", "artifact.execution.module.sha256")
 
     host_imports = get_nested_mapping(boundary, ("hostImports",))
+    require_production_handler_boundary_value(host_imports, "source", "bundle.hostImports")
     require_production_handler_boundary_value(host_imports, "required", validity.get("requiresHostImports"))
     require_production_handler_boundary_value(host_imports, "factory", "createEshkolHostImportObject")
+    require_production_handler_boundary_value(host_imports, "runtimeScope", "deterministic-runtime-smoke-stubs")
+    require_production_handler_boundary_value(host_imports, "implementationStatus", "smoke-stubs-not-production")
+
+    production_candidate = get_nested_mapping(host_imports, ("productionCandidate",))
+    require_contract_value(
+        production_candidate,
+        "productionHandlerBoundary.hostImports.productionCandidate.schema",
+        PRODUCTION_HOST_IMPORT_CANDIDATE_SCHEMA,
+    )
+    require_contract_value(
+        production_candidate,
+        "productionHandlerBoundary.hostImports.productionCandidate.status",
+        "requirements-declared-not-implemented",
+    )
+    require_contract_value(
+        production_candidate,
+        "productionHandlerBoundary.hostImports.productionCandidate.factory",
+        "createEshkolHostImportObject",
+    )
+    require_contract_value(
+        production_candidate,
+        "productionHandlerBoundary.hostImports.productionCandidate.smokeRuntimeAbi",
+        "wasm32-unknown-unknown:eshkol-host-imports-smoke-v0",
+    )
+    require_contract_value(
+        production_candidate,
+        "productionHandlerBoundary.hostImports.productionCandidate.productionRuntimeAbi",
+        "wasm32-unknown-unknown:eshkol-host-imports-production-candidate-v0",
+    )
+    require_contract_value(
+        production_candidate,
+        "productionHandlerBoundary.hostImports.productionCandidate.runtimeSmokeStubsAllowed",
+        False,
+    )
+    require_contract_value(
+        production_candidate,
+        "productionHandlerBoundary.hostImports.productionCandidate.tensorMemoryImports",
+        ["ulg_read_f64", "ulg_write_f64"],
+    )
+    require_contract_value(
+        production_candidate,
+        "productionHandlerBoundary.hostImports.productionCandidate.requiredNonStubImports",
+        PRODUCTION_HOST_IMPORT_REQUIRED_NON_STUB_IMPORTS,
+    )
+    require_contract_value(
+        production_candidate,
+        "productionHandlerBoundary.hostImports.productionCandidate.readinessRequires",
+        PRODUCTION_HOST_IMPORT_READINESS_REQUIRES,
+    )
+    require_contract_value(
+        production_candidate,
+        "productionHandlerBoundary.hostImports.productionCandidate.blockedBy",
+        PRODUCTION_HANDLER_REQUIRED_BLOCKERS,
+    )
 
     tensor_memory_binding = get_nested_mapping(boundary, ("tensorMemoryBinding",))
     if tensor_memory_binding:

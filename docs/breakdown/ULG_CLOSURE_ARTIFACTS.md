@@ -181,7 +181,12 @@ normalized four-family magnetar reference suite
 (`sha256:7d4e6372e49689d2202914e210af84d19d776dc6fbc5b7e08b19cbedfb71b455`),
 MoonLab closure-surface sample ids, and the reduced PeerCompute product-topology
 binding. The production handler remains `declared-not-executed`, and derivative
-production remains `declared-not-computed`.
+production remains `declared-not-computed`. The production handler's
+`hostImports` section also separates the active deterministic runtime-smoke
+stubs from a `productionCandidate` requirements descriptor. That descriptor
+requires non-stub runtime imports, validated f64 tensor memory imports, a
+production magnetar handler implementation, and a full-physics validation pass
+before the boundary can become production-ready.
 
 For an already-built module, pass the `.wasm` file instead:
 
@@ -299,6 +304,12 @@ The generated artifact includes the ULG closure schema's required fields:
   `fixtureScope = "reduced-smoke-fixture-not-magnetar-physics"`,
   `scientificValidation = false`, `sampleCount = 4`, and content hash
   `sha256:82ca16463d7ffe1d170adb266be61c3959b22a6c352751e99f0f510738a14165`.
+  The same binding's `productionHandlerBoundary.hostImports` records
+  `runtimeScope = "deterministic-runtime-smoke-stubs"` and
+  `implementationStatus = "smoke-stubs-not-production"` while its
+  `productionCandidate` object names the non-stub host-runtime imports,
+  tensor-memory imports, production handler implementation, and full-physics
+  validation evidence that remain required.
 - Optional `validation.closureDescriptor.descriptorBinding.tensorRuntimeContract`
   metadata. The magnetar fixture uses
   `schema = "eshkol.ulg.magnetar-closure-tensor-runtime-contract.v0"` to repeat

@@ -10,14 +10,17 @@
 
 - `eshkol_host_imports_smoke_test` compiles the magnetar fixture to wasm,
   instantiates deterministic host imports, calls `main(131072, 131136)`, and
-  checks f64 tensor output bytes and host import calls.
+  checks f64 tensor output bytes, host import calls, and the exported production
+  host-import candidate requirements descriptor.
 - `ulg_magnetar_closure_fixture_test` exports the artifact bundle, validates
   schema/metadata, verifies `execution.entryExport == "main"` under
-  `--require-export main`, and rejects scientific/full-physics overclaims.
+  `--require-export main`, rejects scientific/full-physics overclaims, and
+  rejects production host-import candidate drift that would permit smoke stubs.
 - `git diff --check` catches whitespace and patch-format issues before commit.
 
 ## Current Known Gaps
 
 - No production handler execution test.
+- No production host-import implementation test.
 - No derivative computation test.
 - No scientific or full-physics magnetar validation test.
