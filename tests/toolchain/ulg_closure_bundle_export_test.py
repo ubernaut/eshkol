@@ -91,6 +91,25 @@ def validate_bundle(bundle_dir: Path, name: str, source_type: str) -> str | None
         return "artifact is not service-worker safe"
     if artifact["validity"]["requiresDynamicCode"] is not False:
         return "artifact unexpectedly requires dynamic code"
+    output_semantics = artifact.get("validation", {}).get("outputSemantics", {})
+    if output_semantics:
+        if output_semantics.get("schema") != "eshkol.ulg.closure-output-semantics.v0":
+            return "artifact output semantics schema is wrong"
+        if output_semantics.get("semanticRole") != "expected-output-smoke":
+            return "artifact output semantics role is wrong"
+        if output_semantics.get("semanticScope") != "smoke-fixture":
+            return "artifact output semantics scope is wrong"
+        if output_semantics.get("entryArgs") != [0, 0]:
+            return "artifact output semantics entry args are wrong"
+        if output_semantics.get("expectedEntryResult") != 0:
+            return "artifact output semantics expected entry result is wrong"
+        stdout = output_semantics.get("stdout", {})
+        if stdout.get("byteLength") != 16:
+            return "artifact output semantics stdout byte length is wrong"
+        if stdout.get("sha256") != "sha256:675d2e8686b6a85ffaa5751fba535c108d23ba941f1890d0a102619ec2cdf20d":
+            return "artifact output semantics stdout hash is wrong"
+        if output_semantics.get("scientificValidation") is not False:
+            return "artifact output semantics overstates scientific validation"
 
     manifest = read_json(manifest_path)
     if manifest["schema"] != "eshkol.ulg.closure-bundle.v0":
@@ -145,6 +164,32 @@ def main(argv: list[str]) -> int:
 
     with tempfile.TemporaryDirectory(prefix="eshkol-ulg-bundle-test-") as tmp:
         temp_root = Path(tmp)
+        validation_path = temp_root / "hello-output-semantics.json"
+        validation_path.write_text(
+            json.dumps(
+                {
+                    "status": "pass",
+                    "validationMode": "eshkol-static-closure-smoke",
+                    "outputSemantics": {
+                        "schema": "eshkol.ulg.closure-output-semantics.v0",
+                        "semanticRole": "expected-output-smoke",
+                        "semanticScope": "smoke-fixture",
+                        "scientificScope": "none",
+                        "entryExport": "main",
+                        "entryArgs": [0, 0],
+                        "expectedEntryResult": 0,
+                        "stdout": {
+                            "encoding": "utf-8",
+                            "expectedText": "1048560\n1048544\n",
+                            "sha256": "sha256:675d2e8686b6a85ffaa5751fba535c108d23ba941f1890d0a102619ec2cdf20d",
+                            "byteLength": 16,
+                        },
+                        "scientificValidation": False,
+                    },
+                }
+            ),
+            encoding="utf-8",
+        )
         source_bundle = temp_root / "source-bundle"
         source_result = run(
             [
@@ -157,6 +202,8 @@ def main(argv: list[str]) -> int:
                 str(source_bundle),
                 "--name",
                 "hello",
+                "--validation-json",
+                str(validation_path),
             ]
         )
         if source_result.returncode != 0:

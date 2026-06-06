@@ -59,7 +59,7 @@ async function main() {
   assert.ok(callNames.includes("__eshkol_lib_init__"));
   assert.ok(callNames.includes("eshkol_display_value"));
   assert.ok(callNames.includes("fputc"));
-  assert.ok(host.getOutput().length > 0);
+  assert.equal(host.getOutput(), "1048560\n1048544\n");
 
   console.log("PASS");
 }
