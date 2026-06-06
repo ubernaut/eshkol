@@ -26,6 +26,42 @@ DEFAULT_CONTRACT_SCHEMA = (
     / "magnetar_closure_contract.schema.json"
 )
 FIXED_CREATED_AT = "2026-06-06T12:34:56Z"
+PRODUCTION_HOST_IMPORT_REQUIRED_NON_STUB_IMPORTS = [
+    "eshkol_is_bignum_tagged",
+    "eshkol_rational_to_double",
+    "eshkol_bignum_to_double",
+    "eshkol_bignum_binary_tagged",
+    "eshkol_is_rational_tagged_ptr",
+    "eshkol_rational_binary_tagged_ptr",
+    "eshkol_bignum_from_overflow",
+    "arena_allocate",
+    "arena_allocate_vector_with_header",
+    "eshkol_shapes_equal",
+    "arena_allocate_tensor_with_header",
+    "eshkol_broadcast_elementwise_f64",
+    "arena_allocate_ad_node_with_header",
+    "arena_tape_add_node",
+    "eshkol_make_exception_with_header",
+    "eshkol_raise",
+    "eshkol_intern_symbol_lookup",
+    "arena_allocate_cons_with_header",
+    "arena_tagged_cons_set_ptr",
+    "arena_tagged_cons_set_int64",
+    "arena_tagged_cons_set_double",
+    "arena_tagged_cons_set_null",
+    "eshkol_lambda_registry_add",
+]
+PRODUCTION_HOST_IMPORT_READINESS_REQUIRES = [
+    "production-magnetar-handler-implementation",
+    "non-stub-host-runtime-imports",
+    "validated-f64-tensor-memory-imports",
+    "full-physics-validation-pass",
+]
+PRODUCTION_HANDLER_REQUIRED_BLOCKERS = [
+    "production-magnetar-handler-not-implemented",
+    "host-imports-are-deterministic-runtime-smoke-stubs-not-production",
+    "full-physics-validation-not-run",
+]
 
 
 def fail(message: str) -> int:
@@ -528,10 +564,39 @@ def validate_artifact(artifact: dict[str, object], source_path: Path) -> str | N
     if module_ref.get("sha256Field") != "artifact.execution.module.sha256":
         return "magnetar production handler boundary module hash field is wrong"
     host_imports = production_boundary.get("hostImports", {})
+    if host_imports.get("source") != "bundle.hostImports":
+        return "magnetar production handler boundary host import source is wrong"
     if host_imports.get("required") is not True:
         return "magnetar production handler boundary lost host import requirement"
     if host_imports.get("factory") != "createEshkolHostImportObject":
         return "magnetar production handler boundary host import factory is wrong"
+    if host_imports.get("runtimeScope") != "deterministic-runtime-smoke-stubs":
+        return "magnetar production handler boundary host import runtime scope is wrong"
+    if host_imports.get("implementationStatus") != "smoke-stubs-not-production":
+        return "magnetar production handler boundary host import implementation status is wrong"
+    production_candidate = host_imports.get("productionCandidate", {})
+    if production_candidate.get("schema") != "eshkol.ulg.production-host-import-candidate.v0":
+        return "magnetar production host import candidate schema is wrong"
+    if production_candidate.get("status") != "requirements-declared-not-implemented":
+        return "magnetar production host import candidate status is wrong"
+    if production_candidate.get("factory") != "createEshkolHostImportObject":
+        return "magnetar production host import candidate factory is wrong"
+    if production_candidate.get("smokeRuntimeAbi") != "wasm32-unknown-unknown:eshkol-host-imports-smoke-v0":
+        return "magnetar production host import candidate smoke ABI is wrong"
+    if production_candidate.get("productionRuntimeAbi") != (
+        "wasm32-unknown-unknown:eshkol-host-imports-production-candidate-v0"
+    ):
+        return "magnetar production host import candidate ABI is wrong"
+    if production_candidate.get("runtimeSmokeStubsAllowed") is not False:
+        return "magnetar production host import candidate permits smoke stubs"
+    if production_candidate.get("tensorMemoryImports") != ["ulg_read_f64", "ulg_write_f64"]:
+        return "magnetar production host import candidate tensor imports are wrong"
+    if production_candidate.get("requiredNonStubImports") != PRODUCTION_HOST_IMPORT_REQUIRED_NON_STUB_IMPORTS:
+        return "magnetar production host import candidate non-stub import list is wrong"
+    if production_candidate.get("readinessRequires") != PRODUCTION_HOST_IMPORT_READINESS_REQUIRES:
+        return "magnetar production host import candidate readiness requirements are wrong"
+    if production_candidate.get("blockedBy") != PRODUCTION_HANDLER_REQUIRED_BLOCKERS:
+        return "magnetar production host import candidate blockers are wrong"
     tensor_memory_binding = production_boundary.get("tensorMemoryBinding", {})
     if tensor_memory_binding.get("source") != (
         "validation.closureDescriptor.descriptorBinding.closureTensorRuntimeContract.linearMemoryBinding"
@@ -546,11 +611,7 @@ def validate_artifact(artifact: dict[str, object], source_path: Path) -> str | N
     if production_boundary.get("allowedExecutionClaims") != ["deterministic-tensor-runtime-smoke-only"]:
         return "magnetar production handler boundary execution claim allowlist is wrong"
     production_blockers = set(production_boundary.get("blockers", []))
-    required_production_blockers = {
-        "production-magnetar-handler-not-implemented",
-        "host-imports-are-deterministic-runtime-smoke-stubs-not-production",
-        "full-physics-validation-not-run",
-    }
+    required_production_blockers = set(PRODUCTION_HANDLER_REQUIRED_BLOCKERS)
     if not required_production_blockers.issubset(production_blockers):
         return "magnetar production handler boundary blockers are incomplete"
     if production_boundary.get("derivativeStatus") != "declared-not-computed":
@@ -831,6 +892,40 @@ def main(argv: list[str]) -> int:
             return fail("magnetar production handler runtime overclaim was not rejected")
         if "productionHandlerBoundary.runtimeExecution" not in bad_handler_result.stdout:
             return fail("magnetar production handler overclaim rejection did not name runtimeExecution")
+
+        bad_production_candidate_metadata = Path(tmp) / "bad_production_host_import_candidate.ulg-metadata.json"
+        bad_production_candidate_json = read_json(metadata)
+        bad_production_candidate_json["validation"]["closureDescriptor"]["descriptorBinding"][
+            "productionHandlerBoundary"
+        ]["hostImports"]["productionCandidate"]["runtimeSmokeStubsAllowed"] = True
+        bad_production_candidate_metadata.write_text(
+            json.dumps(bad_production_candidate_json),
+            encoding="utf-8",
+        )
+        bad_production_candidate_bundle_dir = Path(tmp) / "bad-production-host-import-candidate-bundle"
+        bad_production_candidate_result = run(
+            [
+                sys.executable,
+                str(helper),
+                str(source),
+                "--eshkol-run",
+                str(args.eshkol_run),
+                "--output-dir",
+                str(bad_production_candidate_bundle_dir),
+                "--name",
+                "magnetar-closure",
+                "--metadata-json",
+                str(bad_production_candidate_metadata),
+                "--require-export",
+                "main",
+                "--created-at",
+                FIXED_CREATED_AT,
+            ]
+        )
+        if bad_production_candidate_result.returncode == 0:
+            return fail("magnetar production host import candidate smoke-stub overclaim was not rejected")
+        if "productionCandidate.runtimeSmokeStubsAllowed" not in bad_production_candidate_result.stdout:
+            return fail("magnetar production host import candidate rejection did not name runtimeSmokeStubsAllowed")
 
         bad_linear_metadata = Path(tmp) / "bad_linear_memory_binding.ulg-metadata.json"
         bad_linear_json = read_json(metadata)

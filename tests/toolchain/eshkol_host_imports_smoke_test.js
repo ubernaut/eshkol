@@ -86,6 +86,7 @@ async function main() {
   const {
     createEshkolHostImportObject,
     createEshkolTensorMemoryBinding,
+    describeEshkolProductionHostImportRequirements,
   } = require(hostImportsPath);
   const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), "eshkol-host-imports-"));
   const wasmPath = path.join(tempRoot, "hello.wasm");
@@ -98,6 +99,7 @@ async function main() {
   assert.equal(wasm[3], 0x6d);
 
   const host = createEshkolHostImportObject({ traceCalls: true });
+  assert.equal(Object.prototype.hasOwnProperty.call(host.env, "arena_allocate_tensor_with_header"), false);
   const { instance } = await WebAssembly.instantiate(wasm, host.importObject);
   assert.equal(typeof instance.exports.main, "function");
   const result = instance.exports.main(0, 0);
@@ -111,6 +113,23 @@ async function main() {
 
   const metadata = JSON.parse(fs.readFileSync(metadataPath, "utf8"));
   const descriptorBinding = metadata.validation.closureDescriptor.descriptorBinding;
+  const productionHostRequirements = describeEshkolProductionHostImportRequirements();
+  assert.equal(productionHostRequirements.schema, "eshkol.ulg.production-host-import-candidate.v0");
+  assert.equal(productionHostRequirements.status, "requirements-declared-not-implemented");
+  assert.equal(productionHostRequirements.runtimeSmokeStubsAllowed, false);
+  assert.deepEqual(productionHostRequirements.tensorMemoryImports, ["ulg_read_f64", "ulg_write_f64"]);
+  assert.ok(productionHostRequirements.requiredNonStubImports.includes("arena_allocate_tensor_with_header"));
+  assert.ok(productionHostRequirements.readinessRequires.includes("full-physics-validation-pass"));
+  assert.ok(productionHostRequirements.blockedBy.includes("production-magnetar-handler-not-implemented"));
+  assert.deepEqual(
+    descriptorBinding.productionHandlerBoundary.hostImports.productionCandidate,
+    productionHostRequirements,
+  );
+  productionHostRequirements.tensorMemoryImports.push("mutation-check");
+  assert.deepEqual(describeEshkolProductionHostImportRequirements().tensorMemoryImports, [
+    "ulg_read_f64",
+    "ulg_write_f64",
+  ]);
   const linearMemoryBinding = descriptorBinding.closureTensorRuntimeContract.linearMemoryBinding;
   const sample = descriptorBinding.ulgInterpolationTable.samples[0];
   const tensorBinding = createEshkolTensorMemoryBinding(host.memory, linearMemoryBinding);

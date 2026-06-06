@@ -25,10 +25,13 @@ declared input offsets and writes declared output tensor bytes.
    `abi-blocked` to `runtime-smoke-passed`.
 5. Fix artifact entry-export selection so `--require-export main` is not
    overridden by the internal `scheme_main` export.
-6. Run focused Eshkol tests, `git diff --check`, then commit locally.
+6. Name the production host-import candidate requirements separately from the
+   deterministic runtime-smoke stubs.
+7. Run focused Eshkol tests, `git diff --check`, then commit locally.
 
 ## Remaining Non-Goals
 
 - No production magnetar handler.
+- No production host-import implementation.
 - No derivative computation.
 - No scientific or full-physics validation.
