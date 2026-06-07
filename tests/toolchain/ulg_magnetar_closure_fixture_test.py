@@ -86,6 +86,26 @@ PRODUCTION_DISPATCH_PREFLIGHT_PASSED_CHECKS = [
 PRODUCTION_DISPATCH_PREFLIGHT_BLOCKED_CHECKS = [
     "full-physics-validation-evidence-present",
 ]
+FULL_PHYSICS_RUNTIME_EVIDENCE_FAMILIES = [
+    "magnetosphere-mhd",
+    "pic-kinetic-plasma",
+    "radiation-transport",
+    "relativistic-correction",
+    "cross-family-conservation-coupling",
+]
+FULL_PHYSICS_RUNTIME_EVIDENCE_SCHEMAS = [
+    "peercompute.multiscale.magnetosphere-mhd.runtime-validation.v0",
+    "peercompute.multiscale.pic-kinetic-plasma.runtime-validation.v0",
+    "peercompute.multiscale.radiation-transport.runtime-validation.v0",
+    "peercompute.multiscale.relativistic-correction.runtime-validation.v0",
+    "peercompute.multiscale.cross-family-conservation-coupling.runtime-validation.v0",
+]
+FULL_PHYSICS_REQUIRED_HASH_FIELDS = [
+    "referenceHash",
+    "toleranceHash",
+    "runtimeOutputHash",
+    "evidenceHash",
+]
 
 
 def fail(message: str) -> int:
@@ -849,6 +869,44 @@ def validate_artifact(artifact: dict[str, object], source_path: Path) -> str | N
         return "magnetar production handler runtime execution overstates full-fidelity simulation"
     if runtime_execution.get("blockedBy") != PRODUCTION_HANDLER_REQUIRED_BLOCKERS:
         return "magnetar production handler runtime execution blockers are wrong"
+    full_physics_requirements = production_boundary.get("fullPhysicsValidationRequirements", {})
+    if full_physics_requirements.get("schema") != "eshkol.ulg.full-physics-validation-requirements.v0":
+        return "magnetar full-physics requirements schema is wrong"
+    if full_physics_requirements.get("status") != "declared-not-run":
+        return "magnetar full-physics requirements status is wrong"
+    if full_physics_requirements.get("ready") is not False:
+        return "magnetar full-physics requirements overstate readiness"
+    if full_physics_requirements.get("validationScope") != "magnetar-production-handler-full-physics":
+        return "magnetar full-physics requirements scope is wrong"
+    if full_physics_requirements.get("producerSchema") != (
+        "peercompute.multiscale.scenario-runtime-evidence-manifest.v0"
+    ):
+        return "magnetar full-physics requirements producer schema is wrong"
+    if full_physics_requirements.get("requiredValidationSchema") != (
+        "peercompute.multiscale.scenario-scientific-runtime-validation.v0"
+    ):
+        return "magnetar full-physics requirements validation schema is wrong"
+    if full_physics_requirements.get("requiredValidationScope") != (
+        "magnetar-scientific-runtime-reference-validation"
+    ):
+        return "magnetar full-physics requirements validation scope is wrong"
+    if full_physics_requirements.get("requiredRuntimeEvidenceFamilies") != FULL_PHYSICS_RUNTIME_EVIDENCE_FAMILIES:
+        return "magnetar full-physics requirements families are wrong"
+    if full_physics_requirements.get("requiredHashFields") != FULL_PHYSICS_REQUIRED_HASH_FIELDS:
+        return "magnetar full-physics requirements hash fields are wrong"
+    expected_runtime_evidence = [
+        {
+            "family": family,
+            "schema": schema,
+            "status": "required-not-provided",
+            "required": True,
+        }
+        for family, schema in zip(FULL_PHYSICS_RUNTIME_EVIDENCE_FAMILIES, FULL_PHYSICS_RUNTIME_EVIDENCE_SCHEMAS)
+    ]
+    if full_physics_requirements.get("requiredRuntimeEvidence") != expected_runtime_evidence:
+        return "magnetar full-physics requirements runtime evidence list is wrong"
+    if full_physics_requirements.get("blockedBy") != PRODUCTION_HANDLER_REQUIRED_BLOCKERS:
+        return "magnetar full-physics requirements blockers are wrong"
     dispatch_preflight = production_boundary.get("dispatchPreflight", {})
     if dispatch_preflight.get("schema") != "eshkol.ulg.production-handler-dispatch-preflight.v0":
         return "magnetar production dispatch preflight schema is wrong"
@@ -917,6 +975,16 @@ def validate_artifact(artifact: dict[str, object], source_path: Path) -> str | N
     probe_result = check_result_by_name.get("production-candidate-runtime-probe-passed", {})
     if probe_result.get("status") != "pass" or probe_result.get("ready") is not True:
         return "magnetar production dispatch preflight production-candidate probe check did not pass"
+    full_physics_result = check_result_by_name.get("full-physics-validation-evidence-present", {})
+    if full_physics_result.get("status") != "blocked" or full_physics_result.get("ready") is not False:
+        return "magnetar production dispatch preflight full-physics check did not stay blocked"
+    if full_physics_result.get("evidenceSource") != "productionHandlerBoundary.fullPhysicsValidationRequirements":
+        return "magnetar production dispatch preflight full-physics evidence source is wrong"
+    full_physics_observed = full_physics_result.get("observed", {})
+    if full_physics_observed.get("schema") != "eshkol.ulg.full-physics-validation-requirements.v0":
+        return "magnetar production dispatch preflight full-physics observed schema is wrong"
+    if full_physics_observed.get("requiredRuntimeEvidenceFamilies") != FULL_PHYSICS_RUNTIME_EVIDENCE_FAMILIES:
+        return "magnetar production dispatch preflight full-physics observed families are wrong"
     check_summary = dispatch_preflight.get("checkSummary", {})
     if check_summary.get("schema") != "eshkol.ulg.production-handler-dispatch-preflight-check-summary.v0":
         return "magnetar production dispatch preflight check summary schema is wrong"
@@ -1329,6 +1397,42 @@ def main(argv: list[str]) -> int:
             return fail("magnetar production handler runtime evidence drift was not rejected")
         if "productionHandlerRuntimeExecution.status" not in bad_runtime_execution_result.stdout:
             return fail("magnetar runtime evidence rejection did not name status")
+
+        bad_full_physics_requirements_metadata = Path(tmp) / "bad_full_physics_requirements.ulg-metadata.json"
+        bad_full_physics_requirements_json = read_json(metadata)
+        bad_full_physics_requirements_json["validation"]["closureDescriptor"]["descriptorBinding"][
+            "productionHandlerBoundary"
+        ]["fullPhysicsValidationRequirements"]["requiredRuntimeEvidence"][1]["family"] = "pic-drift"
+        bad_full_physics_requirements_metadata.write_text(
+            json.dumps(bad_full_physics_requirements_json),
+            encoding="utf-8",
+        )
+        bad_full_physics_requirements_bundle_dir = Path(tmp) / "bad-full-physics-requirements-bundle"
+        bad_full_physics_requirements_result = run(
+            [
+                sys.executable,
+                str(helper),
+                str(source),
+                "--eshkol-run",
+                str(args.eshkol_run),
+                "--output-dir",
+                str(bad_full_physics_requirements_bundle_dir),
+                "--name",
+                "magnetar-closure",
+                "--metadata-json",
+                str(bad_full_physics_requirements_metadata),
+                "--require-export",
+                "main",
+                "--created-at",
+                FIXED_CREATED_AT,
+            ]
+        )
+        if bad_full_physics_requirements_result.returncode == 0:
+            return fail("magnetar full-physics requirements drift was not rejected")
+        if "fullPhysicsValidationRequirements.requiredRuntimeEvidence" not in (
+            bad_full_physics_requirements_result.stdout
+        ):
+            return fail("magnetar full-physics requirements rejection did not name runtime evidence")
 
         bad_production_candidate_metadata = Path(tmp) / "bad_production_host_import_candidate.ulg-metadata.json"
         bad_production_candidate_json = read_json(metadata)

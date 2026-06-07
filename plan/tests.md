@@ -23,8 +23,13 @@
   declared production handler contract, non-stub host imports, f64 tensor memory
   binding, production-candidate runtime probe, smoke-stub rejection,
   production-candidate handler implementation, and runtime execution pass;
-  full-physics validation remains blocked. The same fixture now exports a source
-  file with a top-level
+  full-physics validation remains blocked. It also validates
+  `eshkol.ulg.full-physics-validation-requirements.v0`, including required
+  magnetosphere MHD, PIC kinetic plasma, radiation transport, relativistic
+  correction, and cross-family conservation/coupling runtime evidence families,
+  required validation schema/scope, required hash fields, and a negative drift
+  case for malformed requirements. The same fixture now exports a source file
+  with a top-level
   `(define-ulg-closure ...)` metadata form, verifies that the helper filters
   that provenance-only form for AOT bundle compilation, verifies direct
   `eshkol-run --wasm` compilation also treats the form as compiler metadata, and

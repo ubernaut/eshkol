@@ -605,3 +605,62 @@ Open blockers:
 - `productionHandlerBoundary.fullPhysicsValidation` remains `false`.
 - No production magnetar handler, derivative computation, SPH-specific path, or
   scientific/full-physics validation was added.
+
+## 2026-06-07 00:02:59 AKDT
+
+Prompt: "can you see the agents.md fike correctly now?" plus standing
+instruction to keep working autonomously, keep commits local only, and avoid
+pivoting from core ULG/MoonLab/PeerCompute/Eshkol technology into an SPH-only
+demo.
+
+Actions:
+
+- Confirmed the shared AGENTS instructions were visible from the coordinator
+  context before continuing.
+- Added `productionHandlerBoundary.fullPhysicsValidationRequirements` to the
+  magnetar closure metadata with schema
+  `eshkol.ulg.full-physics-validation-requirements.v0`.
+- The requirements manifest is explicitly `declared-not-run` and `ready=false`.
+  It names the required PeerCompute runtime evidence producer schema, scientific
+  validation schema/scope, required hash fields, and the five required runtime
+  evidence families: magnetosphere MHD, PIC kinetic plasma, radiation
+  transport, relativistic correction, and cross-family conservation/coupling.
+- Updated the emitter to validate the requirements manifest and to make the
+  final blocked dispatch-preflight check point at
+  `productionHandlerBoundary.fullPhysicsValidationRequirements` rather than a
+  bare boolean.
+- Kept computed dispatch preflight at `10/9/1`; this checkpoint describes the
+  remaining full-physics evidence gate and does not clear it.
+- Added contract-schema coverage and fixture assertions, including a negative
+  drift case that mutates a required runtime evidence family and must fail.
+- Updated `plan/plan.md` and `plan/tests.md`.
+
+Files touched:
+
+- `examples/magnetar_closure.ulg-metadata.json`
+- `plan/log.md`
+- `plan/plan.md`
+- `plan/tests.md`
+- `schemas/ulg/magnetar_closure_contract.schema.json`
+- `scripts/emit_ulg_closure_artifact.py`
+- `tests/toolchain/ulg_magnetar_closure_fixture_test.py`
+
+Validation:
+
+- `python3 -m py_compile scripts/emit_ulg_closure_artifact.py tests/toolchain/ulg_magnetar_closure_fixture_test.py`:
+  passed.
+- `python3 -m json.tool examples/magnetar_closure.ulg-metadata.json`: passed.
+- `python3 -m json.tool schemas/ulg/magnetar_closure_contract.schema.json`:
+  passed.
+- `git diff --check`: passed before the plan/log/test doc edits.
+- `ctest --test-dir build -R '^(eshkol_host_imports_smoke_test|ulg_magnetar_closure_fixture_test)$' --output-on-failure`:
+  passed, 2/2 tests.
+
+Open blockers:
+
+- `productionHandlerBoundary.fullPhysicsValidation` remains `false`.
+- `productionHandlerBoundary.scientificValidation` remains `false`.
+- The new requirements manifest is not validation evidence; it only describes
+  the exact evidence families and hashes required before the full-physics
+  blocker can be cleared.
+- No push was attempted.
