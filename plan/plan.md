@@ -52,7 +52,11 @@ declared input offsets and writes declared output tensor bytes.
 14. Add production-candidate implementation/runtime-execution evidence for the
     deterministic tensor ABI handler so handler/runtime preflight checks pass
     while scientific/full-physics validation remains false.
-15. Run focused Eshkol tests, `git diff --check`, then commit locally.
+15. Add an explicit full-physics validation requirements manifest so the final
+    blocked production preflight check names the required PeerCompute runtime
+    evidence families, validation schema/scope, and hash fields without
+    claiming validation has run.
+16. Run focused Eshkol tests, `git diff --check`, then commit locally.
 
 ## Remaining Non-Goals
 

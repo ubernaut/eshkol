@@ -54,6 +54,7 @@ PRODUCTION_HANDLER_BOUNDARY_SCHEMA = "eshkol.ulg.production-handler-boundary.v0"
 PRODUCTION_HANDLER_CONTRACT_SCHEMA = "eshkol.ulg.production-handler-contract.v0"
 PRODUCTION_HANDLER_IMPLEMENTATION_SCHEMA = "eshkol.ulg.production-handler-implementation.v0"
 PRODUCTION_HANDLER_RUNTIME_EXECUTION_SCHEMA = "eshkol.ulg.production-handler-runtime-execution.v0"
+FULL_PHYSICS_VALIDATION_REQUIREMENTS_SCHEMA = "eshkol.ulg.full-physics-validation-requirements.v0"
 PRODUCTION_HANDLER_DISPATCH_PREFLIGHT_SCHEMA = "eshkol.ulg.production-handler-dispatch-preflight.v0"
 PRODUCTION_HANDLER_DISPATCH_PREFLIGHT_CHECK_SUMMARY_SCHEMA = (
     "eshkol.ulg.production-handler-dispatch-preflight-check-summary.v0"
@@ -73,6 +74,31 @@ PRODUCTION_HANDLER_CONTRACT_STATUS = "implemented-runtime-smoke-pending-full-phy
 PRODUCTION_HANDLER_IMPLEMENTATION_STATUS = "implemented-production-candidate-runtime-smoke"
 PRODUCTION_HANDLER_IMPLEMENTATION_SCOPE = "deterministic-magnetar-tensor-abi-smoke"
 PRODUCTION_HANDLER_RUNTIME_EXECUTION_STATUS = "production-handler-runtime-smoke-executed"
+FULL_PHYSICS_VALIDATION_REQUIREMENTS_STATUS = "declared-not-run"
+FULL_PHYSICS_VALIDATION_SCOPE = "magnetar-production-handler-full-physics"
+FULL_PHYSICS_REQUIRED_VALIDATION_SCHEMA = "peercompute.multiscale.scenario-scientific-runtime-validation.v0"
+FULL_PHYSICS_REQUIRED_VALIDATION_SCOPE = "magnetar-scientific-runtime-reference-validation"
+FULL_PHYSICS_REQUIREMENTS_PRODUCER_SCHEMA = "peercompute.multiscale.scenario-runtime-evidence-manifest.v0"
+FULL_PHYSICS_RUNTIME_EVIDENCE_FAMILIES = [
+    "magnetosphere-mhd",
+    "pic-kinetic-plasma",
+    "radiation-transport",
+    "relativistic-correction",
+    "cross-family-conservation-coupling",
+]
+FULL_PHYSICS_RUNTIME_EVIDENCE_SCHEMAS = [
+    "peercompute.multiscale.magnetosphere-mhd.runtime-validation.v0",
+    "peercompute.multiscale.pic-kinetic-plasma.runtime-validation.v0",
+    "peercompute.multiscale.radiation-transport.runtime-validation.v0",
+    "peercompute.multiscale.relativistic-correction.runtime-validation.v0",
+    "peercompute.multiscale.cross-family-conservation-coupling.runtime-validation.v0",
+]
+FULL_PHYSICS_REQUIRED_HASH_FIELDS = [
+    "referenceHash",
+    "toleranceHash",
+    "runtimeOutputHash",
+    "evidenceHash",
+]
 PRODUCTION_HANDLER_ALLOWED_EXECUTION_CLAIMS = [
     "deterministic-tensor-runtime-smoke-only",
     PRODUCTION_CANDIDATE_RUNTIME_PROBE_EXECUTION_CLAIM,
@@ -1493,6 +1519,72 @@ def validate_production_handler_boundary(artifact: dict[str, object]) -> None:
         PRODUCTION_HANDLER_REQUIRED_BLOCKERS,
     )
 
+    full_physics_requirements = get_nested_mapping(boundary, ("fullPhysicsValidationRequirements",))
+    require_contract_value(
+        full_physics_requirements,
+        "productionHandlerBoundary.fullPhysicsValidationRequirements.schema",
+        FULL_PHYSICS_VALIDATION_REQUIREMENTS_SCHEMA,
+    )
+    require_contract_value(
+        full_physics_requirements,
+        "productionHandlerBoundary.fullPhysicsValidationRequirements.status",
+        FULL_PHYSICS_VALIDATION_REQUIREMENTS_STATUS,
+    )
+    require_contract_value(
+        full_physics_requirements,
+        "productionHandlerBoundary.fullPhysicsValidationRequirements.ready",
+        False,
+    )
+    require_contract_value(
+        full_physics_requirements,
+        "productionHandlerBoundary.fullPhysicsValidationRequirements.validationScope",
+        FULL_PHYSICS_VALIDATION_SCOPE,
+    )
+    require_contract_value(
+        full_physics_requirements,
+        "productionHandlerBoundary.fullPhysicsValidationRequirements.producerSchema",
+        FULL_PHYSICS_REQUIREMENTS_PRODUCER_SCHEMA,
+    )
+    require_contract_value(
+        full_physics_requirements,
+        "productionHandlerBoundary.fullPhysicsValidationRequirements.requiredValidationSchema",
+        FULL_PHYSICS_REQUIRED_VALIDATION_SCHEMA,
+    )
+    require_contract_value(
+        full_physics_requirements,
+        "productionHandlerBoundary.fullPhysicsValidationRequirements.requiredValidationScope",
+        FULL_PHYSICS_REQUIRED_VALIDATION_SCOPE,
+    )
+    require_contract_value(
+        full_physics_requirements,
+        "productionHandlerBoundary.fullPhysicsValidationRequirements.requiredRuntimeEvidenceFamilies",
+        FULL_PHYSICS_RUNTIME_EVIDENCE_FAMILIES,
+    )
+    require_contract_value(
+        full_physics_requirements,
+        "productionHandlerBoundary.fullPhysicsValidationRequirements.requiredHashFields",
+        FULL_PHYSICS_REQUIRED_HASH_FIELDS,
+    )
+    expected_runtime_evidence = [
+        {
+            "family": family,
+            "schema": schema,
+            "status": "required-not-provided",
+            "required": True,
+        }
+        for family, schema in zip(FULL_PHYSICS_RUNTIME_EVIDENCE_FAMILIES, FULL_PHYSICS_RUNTIME_EVIDENCE_SCHEMAS)
+    ]
+    require_contract_value(
+        full_physics_requirements,
+        "productionHandlerBoundary.fullPhysicsValidationRequirements.requiredRuntimeEvidence",
+        expected_runtime_evidence,
+    )
+    require_contract_value(
+        full_physics_requirements,
+        "productionHandlerBoundary.fullPhysicsValidationRequirements.blockedBy",
+        PRODUCTION_HANDLER_REQUIRED_BLOCKERS,
+    )
+
     dispatch_preflight = get_nested_mapping(boundary, ("dispatchPreflight",))
     require_contract_value(
         dispatch_preflight,
@@ -1782,6 +1874,7 @@ def attach_production_dispatch_preflight_check_results(artifact: dict[str, objec
         boundary.get("fullPhysicsValidation") is True
         and boundary.get("scientificValidation") is True
     )
+    full_physics_requirements = get_nested_mapping(boundary, ("fullPhysicsValidationRequirements",))
 
     check_results = [
         production_dispatch_check_result(
@@ -1877,9 +1970,12 @@ def attach_production_dispatch_preflight_check_results(artifact: dict[str, objec
         production_dispatch_check_result(
             "full-physics-validation-evidence-present",
             ready=full_physics_ready,
-            evidence_source="productionHandlerBoundary.fullPhysicsValidation",
+            evidence_source="productionHandlerBoundary.fullPhysicsValidationRequirements",
             blocker=None if full_physics_ready else "full-physics-validation-not-run",
             observed={
+                "schema": full_physics_requirements.get("schema"),
+                "status": full_physics_requirements.get("status"),
+                "requiredRuntimeEvidenceFamilies": full_physics_requirements.get("requiredRuntimeEvidenceFamilies"),
                 "scientificValidation": boundary.get("scientificValidation"),
                 "fullPhysicsValidation": boundary.get("fullPhysicsValidation"),
             },

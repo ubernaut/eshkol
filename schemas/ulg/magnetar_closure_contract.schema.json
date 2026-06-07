@@ -375,6 +375,7 @@
         "tensorMemoryBinding",
         "productionCandidateRuntimeProbe",
         "productionHandlerRuntimeExecution",
+        "fullPhysicsValidationRequirements",
         "dispatchPreflight",
         "allowedExecutionClaims",
         "blockers",
@@ -871,6 +872,92 @@
             "scientificValidation": { "const": false },
             "fullPhysicsValidation": { "const": false },
             "fullFidelityMagnetarSimulation": { "const": false },
+            "blockedBy": {
+              "const": [
+                "full-physics-validation-not-run"
+              ]
+            }
+          }
+        },
+        "fullPhysicsValidationRequirements": {
+          "type": "object",
+          "required": [
+            "schema",
+            "status",
+            "ready",
+            "validationScope",
+            "producerSchema",
+            "requiredValidationSchema",
+            "requiredValidationScope",
+            "requiredRuntimeEvidenceFamilies",
+            "requiredHashFields",
+            "requiredRuntimeEvidence",
+            "blockedBy"
+          ],
+          "additionalProperties": true,
+          "properties": {
+            "schema": { "const": "eshkol.ulg.full-physics-validation-requirements.v0" },
+            "status": { "const": "declared-not-run" },
+            "ready": { "const": false },
+            "validationScope": { "const": "magnetar-production-handler-full-physics" },
+            "producerSchema": { "const": "peercompute.multiscale.scenario-runtime-evidence-manifest.v0" },
+            "requiredValidationSchema": {
+              "const": "peercompute.multiscale.scenario-scientific-runtime-validation.v0"
+            },
+            "requiredValidationScope": {
+              "const": "magnetar-scientific-runtime-reference-validation"
+            },
+            "requiredRuntimeEvidenceFamilies": {
+              "const": [
+                "magnetosphere-mhd",
+                "pic-kinetic-plasma",
+                "radiation-transport",
+                "relativistic-correction",
+                "cross-family-conservation-coupling"
+              ]
+            },
+            "requiredHashFields": {
+              "const": [
+                "referenceHash",
+                "toleranceHash",
+                "runtimeOutputHash",
+                "evidenceHash"
+              ]
+            },
+            "requiredRuntimeEvidence": {
+              "const": [
+                {
+                  "family": "magnetosphere-mhd",
+                  "schema": "peercompute.multiscale.magnetosphere-mhd.runtime-validation.v0",
+                  "status": "required-not-provided",
+                  "required": true
+                },
+                {
+                  "family": "pic-kinetic-plasma",
+                  "schema": "peercompute.multiscale.pic-kinetic-plasma.runtime-validation.v0",
+                  "status": "required-not-provided",
+                  "required": true
+                },
+                {
+                  "family": "radiation-transport",
+                  "schema": "peercompute.multiscale.radiation-transport.runtime-validation.v0",
+                  "status": "required-not-provided",
+                  "required": true
+                },
+                {
+                  "family": "relativistic-correction",
+                  "schema": "peercompute.multiscale.relativistic-correction.runtime-validation.v0",
+                  "status": "required-not-provided",
+                  "required": true
+                },
+                {
+                  "family": "cross-family-conservation-coupling",
+                  "schema": "peercompute.multiscale.cross-family-conservation-coupling.runtime-validation.v0",
+                  "status": "required-not-provided",
+                  "required": true
+                }
+              ]
+            },
             "blockedBy": {
               "const": [
                 "full-physics-validation-not-run"
