@@ -46,7 +46,10 @@ declared input offsets and writes declared output tensor bytes.
 12. Treat top-level `(define-ulg-closure ...)` as compiler-level metadata so
     direct `eshkol-run --wasm` compilation drops the declaration before runtime
     codegen instead of treating it as an unknown function call.
-13. Run focused Eshkol tests, `git diff --check`, then commit locally.
+13. Declare a concrete `eshkol.ulg.production-handler-contract.v0` interface
+    for the future production handler invocation and include it in computed
+    preflight evidence without claiming the handler is implemented.
+14. Run focused Eshkol tests, `git diff --check`, then commit locally.
 
 ## Remaining Non-Goals
 

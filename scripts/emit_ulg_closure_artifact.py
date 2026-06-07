@@ -51,6 +51,7 @@ SUPPORTED_METADATA_FIELDS = {
 SOURCE_CONTRACT_MARKER = "@define-ulg-closure"
 SOURCE_CONTRACT_FORM = "define-ulg-closure"
 PRODUCTION_HANDLER_BOUNDARY_SCHEMA = "eshkol.ulg.production-handler-boundary.v0"
+PRODUCTION_HANDLER_CONTRACT_SCHEMA = "eshkol.ulg.production-handler-contract.v0"
 PRODUCTION_HANDLER_DISPATCH_PREFLIGHT_SCHEMA = "eshkol.ulg.production-handler-dispatch-preflight.v0"
 PRODUCTION_HANDLER_DISPATCH_PREFLIGHT_CHECK_SUMMARY_SCHEMA = (
     "eshkol.ulg.production-handler-dispatch-preflight-check-summary.v0"
@@ -103,6 +104,7 @@ PRODUCTION_HANDLER_REQUIRED_BLOCKERS = [
 PRODUCTION_DISPATCH_PREFLIGHT_REQUIRED_CHECKS = [
     "artifact-module-sha256-matches-module-ref",
     "entry-export-main-signature-i32-i32-to-i32",
+    "production-handler-contract-declared",
     "non-stub-host-imports-present",
     "f64-tensor-memory-binding-validated",
     "production-candidate-runtime-probe-passed",
@@ -916,6 +918,85 @@ def validate_production_handler_boundary(artifact: dict[str, object]) -> None:
         "outputTensorIds",
         runtime_contract.get("outputTensorIds"),
     )
+    handler_contract = get_nested_mapping(boundary, ("productionHandlerContract",))
+    require_contract_value(
+        handler_contract,
+        "productionHandlerBoundary.productionHandlerContract.schema",
+        PRODUCTION_HANDLER_CONTRACT_SCHEMA,
+    )
+    require_contract_value(
+        handler_contract,
+        "productionHandlerBoundary.productionHandlerContract.status",
+        "declared-not-implemented",
+    )
+    require_contract_value(
+        handler_contract,
+        "productionHandlerBoundary.productionHandlerContract.handlerId",
+        boundary.get("handlerId"),
+    )
+    require_contract_value(
+        handler_contract,
+        "productionHandlerBoundary.productionHandlerContract.dispatchSchema",
+        boundary.get("dispatchSchema"),
+    )
+    require_contract_value(
+        handler_contract,
+        "productionHandlerBoundary.productionHandlerContract.entryExport",
+        boundary.get("entryExport"),
+    )
+    require_contract_value(
+        handler_contract,
+        "productionHandlerBoundary.productionHandlerContract.runtimeAbi",
+        boundary.get("runtimeAbi"),
+    )
+    require_contract_value(
+        handler_contract,
+        "productionHandlerBoundary.productionHandlerContract.tensorMemoryModel",
+        boundary.get("tensorMemoryModel"),
+    )
+    require_contract_value(
+        handler_contract,
+        "productionHandlerBoundary.productionHandlerContract.inputTensorIds",
+        boundary.get("inputTensorIds"),
+    )
+    require_contract_value(
+        handler_contract,
+        "productionHandlerBoundary.productionHandlerContract.outputTensorIds",
+        boundary.get("outputTensorIds"),
+    )
+    require_contract_value(
+        handler_contract,
+        "productionHandlerBoundary.productionHandlerContract.invocation",
+        {
+            "moduleSource": "artifact.execution.module",
+            "entryExport": "main",
+            "argumentMode": "linear-memory-offsets",
+            "parameterTypes": ["i32", "i32"],
+            "resultTypes": ["i32"],
+            "inputOffsetParam": 0,
+            "outputOffsetParam": 1,
+            "expectedReturn": 0,
+        },
+    )
+    require_contract_value(
+        handler_contract,
+        "productionHandlerBoundary.productionHandlerContract.requiredEvidence",
+        [
+            "content-addressed-wasm-module",
+            "entry-export-main-signature-i32-i32-to-i32",
+            "production-candidate-host-imports",
+            "validated-f64-tensor-memory-binding",
+            "production-candidate-runtime-probe",
+            "production-magnetar-handler-implementation",
+            "production-handler-runtime-execution",
+            "full-physics-validation-pass",
+        ],
+    )
+    require_contract_value(
+        handler_contract,
+        "productionHandlerBoundary.productionHandlerContract.blockedBy",
+        PRODUCTION_HANDLER_REQUIRED_BLOCKERS,
+    )
 
     allowed_claims = boundary.get("allowedExecutionClaims")
     if allowed_claims != ["deterministic-tensor-runtime-smoke-only"]:
@@ -1401,6 +1482,19 @@ def attach_production_dispatch_preflight_check_results(artifact: dict[str, objec
         and host_imports.get("implementationStatus") not in (None, "smoke-stubs-not-production")
         and boundary.get("runtimeAbi") == production_candidate.get("productionRuntimeAbi")
     )
+    handler_contract = get_nested_mapping(boundary, ("productionHandlerContract",))
+    handler_contract_ready = (
+        handler_contract.get("schema") == PRODUCTION_HANDLER_CONTRACT_SCHEMA
+        and handler_contract.get("status") == "declared-not-implemented"
+        and handler_contract.get("handlerId") == boundary.get("handlerId")
+        and handler_contract.get("dispatchSchema") == boundary.get("dispatchSchema")
+        and handler_contract.get("entryExport") == boundary.get("entryExport")
+        and handler_contract.get("runtimeAbi") == boundary.get("runtimeAbi")
+        and handler_contract.get("tensorMemoryModel") == boundary.get("tensorMemoryModel")
+        and handler_contract.get("inputTensorIds") == boundary.get("inputTensorIds")
+        and handler_contract.get("outputTensorIds") == boundary.get("outputTensorIds")
+        and handler_contract.get("blockedBy") == PRODUCTION_HANDLER_REQUIRED_BLOCKERS
+    )
     handler_ready = boundary.get("handlerReady") is True
     runtime_execution_ready = boundary.get("runtimeExecution") is True
     full_physics_ready = (
@@ -1422,6 +1516,17 @@ def attach_production_dispatch_preflight_check_results(artifact: dict[str, objec
             evidence_source="artifact.execution.entrySignature",
             blocker=None if signature_ready else "entry-export-main-signature-mismatch",
             observed={"entryExport": execution.get("entryExport"), "entrySignature": entry_signature},
+        ),
+        production_dispatch_check_result(
+            "production-handler-contract-declared",
+            ready=handler_contract_ready,
+            evidence_source="productionHandlerBoundary.productionHandlerContract",
+            blocker=None if handler_contract_ready else "production-handler-contract-missing-or-invalid",
+            observed={
+                "schema": handler_contract.get("schema"),
+                "status": handler_contract.get("status"),
+                "handlerId": handler_contract.get("handlerId"),
+            },
         ),
         production_dispatch_check_result(
             "non-stub-host-imports-present",

@@ -20,10 +20,10 @@
   rejects production host-import candidate and dispatch preflight drift that
   would permit smoke stubs. It also verifies the computed production dispatch
   preflight `checkResults`/`checkSummary` split: module hash, entry signature,
-  non-stub host imports, f64 tensor memory binding, production-candidate runtime
-  probe, and smoke-stub rejection pass; handler readiness, production runtime
-  execution, and full-physics validation remain blocked. The same fixture now
-  exports a source file with a top-level
+  declared production handler contract, non-stub host imports, f64 tensor memory
+  binding, production-candidate runtime probe, and smoke-stub rejection pass;
+  handler readiness, production runtime execution, and full-physics validation
+  remain blocked. The same fixture now exports a source file with a top-level
   `(define-ulg-closure ...)` metadata form, verifies that the helper filters
   that provenance-only form for AOT bundle compilation, verifies direct
   `eshkol-run --wasm` compilation also treats the form as compiler metadata, and

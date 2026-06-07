@@ -46,6 +46,68 @@ Open blockers:
 - No production magnetar handler, derivative computation, SPH-specific path, or
   scientific/full-physics validation was added.
 
+## 2026-06-06 22:11:12 AKDT
+
+Prompt: great job keep going.
+
+Actions:
+
+- Continued the core ULG/Eshkol production-dispatch path with local commits
+  only and no push.
+- Added `productionHandlerBoundary.productionHandlerContract` with schema
+  `eshkol.ulg.production-handler-contract.v0` to the magnetar closure metadata.
+  The contract declares the future handler id, dispatch schema,
+  `main(i32, i32) -> i32` linear-memory-offset invocation, tensor ids, runtime
+  ABI, tensor memory model, required evidence list, and current blockers while
+  keeping implementation status `declared-not-implemented`.
+- Updated the magnetar closure contract schema and emitter validation so the
+  production handler contract is required and drift is rejected.
+- Added `production-handler-contract-declared` to computed production dispatch
+  preflight checks, moving current evidence from `9/6/3` to `10/7/3`: module
+  hash, entry signature, handler contract declaration, non-stub host imports,
+  f64 tensor binding, production-candidate runtime probe, and smoke-stub
+  rejection pass; handler readiness, production runtime execution, and
+  full-physics validation remain blocked.
+- Updated fixture assertions, the Eshkol plan/tests files, and
+  `docs/breakdown/ULG_CLOSURE_ARTIFACTS.md`.
+- Fixed the existing negative fixture test so it mutates `passedCount` to `8`
+  instead of the now-valid value `7`.
+
+Files touched:
+
+- `docs/breakdown/ULG_CLOSURE_ARTIFACTS.md`
+- `examples/magnetar_closure.ulg-metadata.json`
+- `plan/log.md`
+- `plan/plan.md`
+- `plan/tests.md`
+- `schemas/ulg/magnetar_closure_contract.schema.json`
+- `scripts/emit_ulg_closure_artifact.py`
+- `tests/toolchain/ulg_magnetar_closure_fixture_test.py`
+
+Validation:
+
+- `python3 -m py_compile scripts/emit_ulg_closure_artifact.py tests/toolchain/ulg_magnetar_closure_fixture_test.py`:
+  passed.
+- `python3 -m json.tool examples/magnetar_closure.ulg-metadata.json`:
+  passed.
+- `python3 -m json.tool schemas/ulg/magnetar_closure_contract.schema.json`:
+  passed.
+- `cmake --build build --target eshkol-run -j2`: passed.
+- First focused ctest run failed because the negative fixture test set
+  `checkSummary.passedCount = 7`, which is now the valid count after adding the
+  handler-contract check.
+- Final `ctest --test-dir build -R '^(eshkol_host_imports_smoke_test|ulg_magnetar_closure_fixture_test)$' --output-on-failure`:
+  passed, 2/2 tests.
+
+Open blockers:
+
+- `productionHandlerBoundary.handlerReady` remains `false`.
+- `productionHandlerBoundary.runtimeExecution` remains `false`.
+- `productionHandlerBoundary.scientificValidation` remains `false`.
+- `productionHandlerBoundary.fullPhysicsValidation` remains `false`.
+- No production magnetar handler, derivative computation, SPH-specific path, or
+  scientific/full-physics validation was added.
+
 ## 2026-06-06 20:23:23 AKDT
 
 Prompt: Read `/home/cos/projects/AGENTS.md` and
