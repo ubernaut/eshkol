@@ -371,6 +371,7 @@
         "moduleRef",
         "hostImports",
         "tensorMemoryBinding",
+        "dispatchPreflight",
         "allowedExecutionClaims",
         "blockers",
         "derivativeStatus",
@@ -501,6 +502,77 @@
             "status": { "const": "entry-export-runtime-smoke-passed" },
             "executionClaim": { "const": "deterministic-tensor-runtime-smoke-only" },
             "entryExportConsumesOffsets": { "const": true }
+          }
+        },
+        "dispatchPreflight": {
+          "type": "object",
+          "required": [
+            "schema",
+            "status",
+            "ready",
+            "dispatchSchema",
+            "entryExport",
+            "currentRuntimeAbi",
+            "requiredRuntimeAbi",
+            "moduleContentAddressing",
+            "moduleSha256Field",
+            "tensorMemoryBindingSource",
+            "hostImportsCandidateSource",
+            "requiredChecks",
+            "rejectedRuntimeScopes",
+            "runtimeSmokeStubsAllowed",
+            "handlerReadyRequired",
+            "runtimeExecutionRequired",
+            "fullPhysicsValidationRequired",
+            "scientificValidationRequired",
+            "blockedBy"
+          ],
+          "additionalProperties": true,
+          "properties": {
+            "schema": { "const": "eshkol.ulg.production-handler-dispatch-preflight.v0" },
+            "status": { "const": "blocked" },
+            "ready": { "const": false },
+            "dispatchSchema": { "const": "peercompute.ulg.dispatch-service-handler-context.v0" },
+            "entryExport": { "const": "main" },
+            "currentRuntimeAbi": { "const": "wasm32-unknown-unknown:eshkol-host-imports-smoke-v0" },
+            "requiredRuntimeAbi": {
+              "const": "wasm32-unknown-unknown:eshkol-host-imports-production-candidate-v0"
+            },
+            "moduleContentAddressing": { "const": "required" },
+            "moduleSha256Field": { "const": "artifact.execution.module.sha256" },
+            "tensorMemoryBindingSource": {
+              "const": "validation.closureDescriptor.descriptorBinding.closureTensorRuntimeContract.linearMemoryBinding"
+            },
+            "hostImportsCandidateSource": {
+              "const": "productionHandlerBoundary.hostImports.productionCandidate"
+            },
+            "requiredChecks": {
+              "const": [
+                "artifact-module-sha256-matches-module-ref",
+                "entry-export-main-signature-i32-i32-to-i32",
+                "non-stub-host-imports-present",
+                "f64-tensor-memory-binding-validated",
+                "runtime-smoke-stubs-rejected-for-production",
+                "handler-ready-flag-true",
+                "runtime-execution-flag-true",
+                "full-physics-validation-evidence-present"
+              ]
+            },
+            "rejectedRuntimeScopes": {
+              "const": ["deterministic-runtime-smoke-stubs"]
+            },
+            "runtimeSmokeStubsAllowed": { "const": false },
+            "handlerReadyRequired": { "const": true },
+            "runtimeExecutionRequired": { "const": true },
+            "fullPhysicsValidationRequired": { "const": true },
+            "scientificValidationRequired": { "const": true },
+            "blockedBy": {
+              "const": [
+                "production-magnetar-handler-not-implemented",
+                "host-imports-are-deterministic-runtime-smoke-stubs-not-production",
+                "full-physics-validation-not-run"
+              ]
+            }
           }
         },
         "allowedExecutionClaims": { "const": ["deterministic-tensor-runtime-smoke-only"] },

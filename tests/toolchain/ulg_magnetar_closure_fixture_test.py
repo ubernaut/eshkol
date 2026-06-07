@@ -62,6 +62,16 @@ PRODUCTION_HANDLER_REQUIRED_BLOCKERS = [
     "host-imports-are-deterministic-runtime-smoke-stubs-not-production",
     "full-physics-validation-not-run",
 ]
+PRODUCTION_DISPATCH_PREFLIGHT_REQUIRED_CHECKS = [
+    "artifact-module-sha256-matches-module-ref",
+    "entry-export-main-signature-i32-i32-to-i32",
+    "non-stub-host-imports-present",
+    "f64-tensor-memory-binding-validated",
+    "runtime-smoke-stubs-rejected-for-production",
+    "handler-ready-flag-true",
+    "runtime-execution-flag-true",
+    "full-physics-validation-evidence-present",
+]
 
 
 def fail(message: str) -> int:
@@ -608,6 +618,51 @@ def validate_artifact(artifact: dict[str, object], source_path: Path) -> str | N
         return "magnetar production handler boundary tensor memory binding claim is wrong"
     if tensor_memory_binding.get("entryExportConsumesOffsets") is not True:
         return "magnetar production handler boundary did not record tensor entry consumption"
+    dispatch_preflight = production_boundary.get("dispatchPreflight", {})
+    if dispatch_preflight.get("schema") != "eshkol.ulg.production-handler-dispatch-preflight.v0":
+        return "magnetar production dispatch preflight schema is wrong"
+    if dispatch_preflight.get("status") != "blocked":
+        return "magnetar production dispatch preflight status is wrong"
+    if dispatch_preflight.get("ready") is not False:
+        return "magnetar production dispatch preflight overstates readiness"
+    if dispatch_preflight.get("dispatchSchema") != production_boundary.get("dispatchSchema"):
+        return "magnetar production dispatch preflight dispatch schema is wrong"
+    if dispatch_preflight.get("entryExport") != production_boundary.get("entryExport"):
+        return "magnetar production dispatch preflight entry export is wrong"
+    if dispatch_preflight.get("currentRuntimeAbi") != production_boundary.get("runtimeAbi"):
+        return "magnetar production dispatch preflight current runtime ABI is wrong"
+    if dispatch_preflight.get("requiredRuntimeAbi") != (
+        "wasm32-unknown-unknown:eshkol-host-imports-production-candidate-v0"
+    ):
+        return "magnetar production dispatch preflight required ABI is wrong"
+    if dispatch_preflight.get("moduleContentAddressing") != "required":
+        return "magnetar production dispatch preflight module addressing is wrong"
+    if dispatch_preflight.get("moduleSha256Field") != "artifact.execution.module.sha256":
+        return "magnetar production dispatch preflight module hash field is wrong"
+    if dispatch_preflight.get("tensorMemoryBindingSource") != (
+        "validation.closureDescriptor.descriptorBinding.closureTensorRuntimeContract.linearMemoryBinding"
+    ):
+        return "magnetar production dispatch preflight tensor memory source is wrong"
+    if dispatch_preflight.get("hostImportsCandidateSource") != (
+        "productionHandlerBoundary.hostImports.productionCandidate"
+    ):
+        return "magnetar production dispatch preflight host import candidate source is wrong"
+    if dispatch_preflight.get("requiredChecks") != PRODUCTION_DISPATCH_PREFLIGHT_REQUIRED_CHECKS:
+        return "magnetar production dispatch preflight checks are wrong"
+    if dispatch_preflight.get("rejectedRuntimeScopes") != ["deterministic-runtime-smoke-stubs"]:
+        return "magnetar production dispatch preflight rejected runtime scopes are wrong"
+    if dispatch_preflight.get("runtimeSmokeStubsAllowed") is not False:
+        return "magnetar production dispatch preflight permits smoke stubs"
+    if dispatch_preflight.get("handlerReadyRequired") is not True:
+        return "magnetar production dispatch preflight does not require handler readiness"
+    if dispatch_preflight.get("runtimeExecutionRequired") is not True:
+        return "magnetar production dispatch preflight does not require runtime execution"
+    if dispatch_preflight.get("fullPhysicsValidationRequired") is not True:
+        return "magnetar production dispatch preflight does not require full physics validation"
+    if dispatch_preflight.get("scientificValidationRequired") is not True:
+        return "magnetar production dispatch preflight does not require scientific validation"
+    if dispatch_preflight.get("blockedBy") != PRODUCTION_HANDLER_REQUIRED_BLOCKERS:
+        return "magnetar production dispatch preflight blockers are wrong"
     if production_boundary.get("allowedExecutionClaims") != ["deterministic-tensor-runtime-smoke-only"]:
         return "magnetar production handler boundary execution claim allowlist is wrong"
     production_blockers = set(production_boundary.get("blockers", []))
@@ -926,6 +981,40 @@ def main(argv: list[str]) -> int:
             return fail("magnetar production host import candidate smoke-stub overclaim was not rejected")
         if "productionCandidate.runtimeSmokeStubsAllowed" not in bad_production_candidate_result.stdout:
             return fail("magnetar production host import candidate rejection did not name runtimeSmokeStubsAllowed")
+
+        bad_dispatch_preflight_metadata = Path(tmp) / "bad_dispatch_preflight.ulg-metadata.json"
+        bad_dispatch_preflight_json = read_json(metadata)
+        bad_dispatch_preflight_json["validation"]["closureDescriptor"]["descriptorBinding"][
+            "productionHandlerBoundary"
+        ]["dispatchPreflight"]["runtimeSmokeStubsAllowed"] = True
+        bad_dispatch_preflight_metadata.write_text(
+            json.dumps(bad_dispatch_preflight_json),
+            encoding="utf-8",
+        )
+        bad_dispatch_preflight_bundle_dir = Path(tmp) / "bad-dispatch-preflight-bundle"
+        bad_dispatch_preflight_result = run(
+            [
+                sys.executable,
+                str(helper),
+                str(source),
+                "--eshkol-run",
+                str(args.eshkol_run),
+                "--output-dir",
+                str(bad_dispatch_preflight_bundle_dir),
+                "--name",
+                "magnetar-closure",
+                "--metadata-json",
+                str(bad_dispatch_preflight_metadata),
+                "--require-export",
+                "main",
+                "--created-at",
+                FIXED_CREATED_AT,
+            ]
+        )
+        if bad_dispatch_preflight_result.returncode == 0:
+            return fail("magnetar production dispatch preflight smoke-stub overclaim was not rejected")
+        if "dispatchPreflight.runtimeSmokeStubsAllowed" not in bad_dispatch_preflight_result.stdout:
+            return fail("magnetar production dispatch preflight rejection did not name runtimeSmokeStubsAllowed")
 
         bad_linear_metadata = Path(tmp) / "bad_linear_memory_binding.ulg-metadata.json"
         bad_linear_json = read_json(metadata)
