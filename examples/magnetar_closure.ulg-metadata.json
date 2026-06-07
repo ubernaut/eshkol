@@ -448,6 +448,56 @@
             "executionClaim": "deterministic-tensor-runtime-smoke-only",
             "entryExportConsumesOffsets": true
           },
+          "productionCandidateRuntimeProbe": {
+            "schema": "eshkol.ulg.production-candidate-runtime-probe.v0",
+            "status": "production-candidate-runtime-smoke-passed",
+            "runtimeScope": "production-candidate-host-imports",
+            "implementationStatus": "production-candidate-runtime-imports-present",
+            "executionClaim": "production-candidate-host-import-runtime-smoke-only",
+            "entryExport": "main",
+            "entryArgs": [131072, 131136],
+            "expectedEntryResult": 0,
+            "sampleSource": "validation.closureDescriptor.descriptorBinding.ulgInterpolationTable.samples[0]",
+            "linearMemoryBindingSource": "validation.closureDescriptor.descriptorBinding.closureTensorRuntimeContract.linearMemoryBinding",
+            "hostImportOptions": {
+              "factory": "createEshkolHostImportObject",
+              "productionCandidateRuntimeImports": true,
+              "runtimeSmokeStubs": false,
+              "f64TensorMemoryImports": true
+            },
+            "observedStdout": {
+              "expectedText": "",
+              "sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "byteLength": 0
+            },
+            "changedBytesInDeclaredTensorRange": 64,
+            "outputTensorsProducedByEntryExport": true,
+            "hostImportCallCounts": {
+              "ulg_read_f64": 12,
+              "ulg_write_f64": 9
+            },
+            "expectedOutputTensors": {
+              "magnetar-closure-update": [
+                0.010900000000000002,
+                -0.0092,
+                0.00062,
+                -0.00046000000000000007,
+                0.0044,
+                -0.00020000000000000017,
+                0.0001,
+                0
+              ],
+              "closure-residual": [
+                0.10800000000000001
+              ]
+            },
+            "productionHandlerReady": false,
+            "productionHandlerRuntimeExecution": false,
+            "scientificValidation": false,
+            "fullPhysicsValidation": false,
+            "fullFidelityMagnetarSimulation": false,
+            "blocker": "production-candidate-runtime-smoke-only-production-handler-not-ready"
+          },
           "dispatchPreflight": {
             "schema": "eshkol.ulg.production-handler-dispatch-preflight.v0",
             "status": "blocked",
@@ -465,6 +515,7 @@
               "entry-export-main-signature-i32-i32-to-i32",
               "non-stub-host-imports-present",
               "f64-tensor-memory-binding-validated",
+              "production-candidate-runtime-probe-passed",
               "runtime-smoke-stubs-rejected-for-production",
               "handler-ready-flag-true",
               "runtime-execution-flag-true",

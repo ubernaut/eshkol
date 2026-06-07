@@ -232,8 +232,20 @@ async function main() {
   productionCandidateBinding.writeTensor("closure-control-vector", sample.inputTensors["closure-control-vector"]);
   productionCandidateBinding.fillTensor("magnetar-closure-update", 0);
   productionCandidateBinding.fillTensor("closure-residual", 0);
+  const productionCandidateRange = linearMemoryBinding.memoryImport;
+  const productionCandidateBefore = new Uint8Array(
+    productionCandidateHost.memory.buffer,
+    productionCandidateRange.baseOffset,
+    productionCandidateRange.totalByteLength,
+  ).slice();
   assert.equal(productionCandidateInstance.exports.main(131072, 131136), 0);
+  const productionCandidateAfter = new Uint8Array(
+    productionCandidateHost.memory.buffer,
+    productionCandidateRange.baseOffset,
+    productionCandidateRange.totalByteLength,
+  ).slice();
   assert.equal(productionCandidateHost.getOutput(), "");
+  const productionCandidateChangedBytes = countChangedBytes(productionCandidateBefore, productionCandidateAfter);
   assertApproxArray(
     productionCandidateBinding.readTensor("magnetar-closure-update"),
     expectedSmoke.update,
@@ -247,6 +259,38 @@ async function main() {
   const productionCandidateCallNames = productionCandidateHost.calls.map((entry) => entry.name);
   assert.equal(productionCandidateCallNames.filter((name) => name === "ulg_read_f64").length, 12);
   assert.equal(productionCandidateCallNames.filter((name) => name === "ulg_write_f64").length, 9);
+  const productionCandidateProbe =
+    descriptorBinding.productionHandlerBoundary.productionCandidateRuntimeProbe;
+  assert.equal(productionCandidateProbe.schema, "eshkol.ulg.production-candidate-runtime-probe.v0");
+  assert.equal(productionCandidateProbe.status, "production-candidate-runtime-smoke-passed");
+  assert.equal(productionCandidateProbe.runtimeScope, productionCandidateHost.runtimeScope);
+  assert.equal(productionCandidateProbe.implementationStatus, productionCandidateHost.implementationStatus);
+  assert.equal(
+    productionCandidateProbe.executionClaim,
+    "production-candidate-host-import-runtime-smoke-only",
+  );
+  assert.deepEqual(productionCandidateProbe.entryArgs, [131072, 131136]);
+  assert.equal(productionCandidateProbe.expectedEntryResult, 0);
+  assert.equal(productionCandidateProbe.hostImportOptions.productionCandidateRuntimeImports, true);
+  assert.equal(productionCandidateProbe.hostImportOptions.runtimeSmokeStubs, false);
+  assert.equal(productionCandidateProbe.changedBytesInDeclaredTensorRange, productionCandidateChangedBytes);
+  assert.equal(productionCandidateProbe.outputTensorsProducedByEntryExport, true);
+  assert.equal(productionCandidateProbe.hostImportCallCounts.ulg_read_f64, 12);
+  assert.equal(productionCandidateProbe.hostImportCallCounts.ulg_write_f64, 9);
+  assertApproxArray(
+    productionCandidateProbe.expectedOutputTensors["magnetar-closure-update"],
+    expectedSmoke.update,
+    "production candidate probe update",
+  );
+  assertApproxArray(
+    productionCandidateProbe.expectedOutputTensors["closure-residual"],
+    expectedSmoke.residual,
+    "production candidate probe residual",
+  );
+  assert.equal(productionCandidateProbe.productionHandlerReady, false);
+  assert.equal(productionCandidateProbe.productionHandlerRuntimeExecution, false);
+  assert.equal(productionCandidateProbe.scientificValidation, false);
+  assert.equal(productionCandidateProbe.fullPhysicsValidation, false);
 
   console.log("PASS");
 }

@@ -1,5 +1,93 @@
 # Eshkol ULG Magnetar Tensor ABI Smoke Log
 
+## 2026-06-06 20:23:23 AKDT
+
+Prompt: Read `/home/cos/projects/AGENTS.md` and
+`/home/cos/projects/eshkol/AGENTS.md` if present; work only in
+`/home/cos/projects/eshkol`; do not push; inspect the current branch, plan/log,
+tests, and latest ULG production-handler/preflight state; identify or implement
+the next bounded Eshkol-only slice that advances production magnetar
+handler/runtime readiness; update Eshkol plan/log/tests if changes are made; and
+report files changed, commands run, validation, and blockers.
+
+Actions:
+
+- Read `/home/cos/projects/AGENTS.md`; `/home/cos/projects/eshkol/AGENTS.md`
+  was not present.
+- Inspected branch `ulg`, latest local commit
+  `2e7b467 Make ULG source contract forms compile safe`, and reviewed
+  `plan/plan.md`, `plan/tests.md`, and `plan/log.md`.
+- Inspected the magnetar metadata, production handler boundary, dispatch
+  preflight checks, host imports, emitter validation, schema, and focused tests.
+- Identified the next bounded slice as explicit production-candidate runtime
+  probe evidence: the existing WASM module already runs through
+  `production-candidate-host-imports`, but the exported artifact did not yet
+  carry first-class proof for dispatch adapters.
+- Added `productionCandidateRuntimeProbe` metadata under
+  `productionHandlerBoundary`. The probe records the runtime scope,
+  production-candidate host import options, `main(131072, 131136)` entry args,
+  expected result, empty stdout hash, changed tensor bytes, expected output
+  tensors, and `ulg_read_f64`/`ulg_write_f64` call counts.
+- Kept `handlerReady = false`, `runtimeExecution = false`,
+  `scientificValidation = false`, `fullPhysicsValidation = false`, and
+  `fullFidelityMagnetarSimulation = false`.
+- Updated the magnetar contract schema and artifact emitter validation so
+  stale production-candidate runtime probe metadata is rejected.
+- Added a new computed dispatch-preflight check,
+  `production-candidate-runtime-probe-passed`, raising current preflight evidence
+  from `8/5/3` to `9/6/3` without removing the handler/runtime/physics blockers.
+- Extended `eshkol_host_imports_smoke_test` to compare the probe metadata
+  against a real production-candidate host-import WASM execution.
+- Extended `ulg_magnetar_closure_fixture_test` to validate the new probe,
+  reject probe drift, and assert the updated preflight check summary.
+- Updated `docs/breakdown/ULG_CLOSURE_ARTIFACTS.md`, `plan/plan.md`, and
+  `plan/tests.md`.
+
+Files touched:
+
+- `docs/breakdown/ULG_CLOSURE_ARTIFACTS.md`
+- `examples/magnetar_closure.ulg-metadata.json`
+- `plan/log.md`
+- `plan/plan.md`
+- `plan/tests.md`
+- `schemas/ulg/magnetar_closure_contract.schema.json`
+- `scripts/emit_ulg_closure_artifact.py`
+- `tests/toolchain/eshkol_host_imports_smoke_test.js`
+- `tests/toolchain/ulg_magnetar_closure_fixture_test.py`
+
+Validation:
+
+- `python3 -m json.tool examples/magnetar_closure.ulg-metadata.json >/tmp/eshkol-magnetar-metadata.json`:
+  passed.
+- `python3 -m json.tool schemas/ulg/magnetar_closure_contract.schema.json >/tmp/eshkol-magnetar-schema.json`:
+  passed.
+- `python3 -m py_compile scripts/emit_ulg_closure_artifact.py tests/toolchain/ulg_magnetar_closure_fixture_test.py`:
+  passed.
+- `node --check site/static/eshkol-host-imports.js`: passed.
+- `node --check tests/toolchain/eshkol_host_imports_smoke_test.js`: passed.
+- First
+  `ctest --test-dir build -R '^(eshkol_host_imports_smoke_test|ulg_magnetar_closure_fixture_test)$' --output-on-failure`:
+  failed because the negative drift test mutated `passedCount` to the new valid
+  value `6`, and the JS probe comparison used exact floating-point equality.
+- Fixed the negative drift mutation to `passedCount = 7` and changed probe
+  tensor comparisons to approximate f64 assertions.
+- `python3 -m py_compile tests/toolchain/ulg_magnetar_closure_fixture_test.py`:
+  passed.
+- `node --check tests/toolchain/eshkol_host_imports_smoke_test.js`: passed.
+- `ctest --test-dir build -R '^(eshkol_host_imports_smoke_test|ulg_magnetar_closure_fixture_test)$' --output-on-failure`:
+  passed, 2/2 tests.
+- `ctest --test-dir build -R '^(ulg_closure_artifact_test|ulg_closure_bundle_export_test|ulg_magnetar_closure_fixture_test|eshkol_host_imports_smoke_test)$' --output-on-failure`:
+  passed, 4/4 tests.
+
+Open blockers:
+
+- `productionHandlerBoundary.handlerReady` remains `false`.
+- `productionHandlerBoundary.runtimeExecution` remains `false`.
+- `productionHandlerBoundary.scientificValidation` remains `false`.
+- `productionHandlerBoundary.fullPhysicsValidation` remains `false`.
+- No production magnetar handler, derivative computation, SPH-specific path, or
+  scientific/full-physics validation was added.
+
 ## 2026-06-06 19:58:36 AKDT
 
 Prompt: Continue the core ULG triad plan without pivoting to SPH demo work.
