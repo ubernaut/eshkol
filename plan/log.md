@@ -1,5 +1,51 @@
 # Eshkol ULG Magnetar Tensor ABI Smoke Log
 
+## 2026-06-06 21:16:57 AKDT
+
+Prompt: Continue the core ULG triad work; keep commits local; do not push; take
+the next bounded Eshkol source-contract slice without claiming production
+magnetar handler readiness or scientific/full-physics validation.
+
+Actions:
+
+- Inspected current `define-ulg-closure` handling in the artifact helper,
+  bundle exporter, fixture tests, and compiler macro-expansion path.
+- Confirmed exporter-side support already parsed and filtered top-level
+  `(define-ulg-closure ...)` forms for AOT bundle export, but direct compiler
+  invocation would still carry the form as a runtime call.
+- Added compiler frontend metadata handling in `MacroExpander::expandAll` so a
+  top-level `(define-ulg-closure ...)` form is dropped before runtime codegen.
+- Extended `ulg_magnetar_closure_fixture_test` so the generated form-based
+  magnetar source is compiled directly through `eshkol-run --wasm` and checked
+  for a valid WASM header before the existing bundle-export/provenance checks.
+- Updated `docs/breakdown/ULG_CLOSURE_ARTIFACTS.md`, `plan/plan.md`, and
+  `plan/tests.md`.
+
+Files touched:
+
+- `docs/breakdown/ULG_CLOSURE_ARTIFACTS.md`
+- `lib/frontend/macro_expander.cpp`
+- `plan/log.md`
+- `plan/plan.md`
+- `plan/tests.md`
+- `tests/toolchain/ulg_magnetar_closure_fixture_test.py`
+
+Validation:
+
+- `cmake --build build --target eshkol-run -j2`: passed.
+- `ctest --test-dir build -R '^(eshkol_host_imports_smoke_test|ulg_magnetar_closure_fixture_test)$' --output-on-failure`:
+  passed, 2/2 tests.
+- `git diff --check`: passed.
+
+Open blockers:
+
+- `productionHandlerBoundary.handlerReady` remains `false`.
+- `productionHandlerBoundary.runtimeExecution` remains `false`.
+- `productionHandlerBoundary.scientificValidation` remains `false`.
+- `productionHandlerBoundary.fullPhysicsValidation` remains `false`.
+- No production magnetar handler, derivative computation, SPH-specific path, or
+  scientific/full-physics validation was added.
+
 ## 2026-06-06 20:23:23 AKDT
 
 Prompt: Read `/home/cos/projects/AGENTS.md` and

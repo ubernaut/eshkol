@@ -963,6 +963,21 @@ def validate_define_ulg_closure_form_parser(
     if source_contract.get("fullPhysicsValidation") is not False:
         return "define-ulg-closure form parser overstated full physics validation"
 
+    direct_wasm_path = temp_root / "form-direct.wasm"
+    direct_compile_result = run(
+        [
+            str(eshkol_run),
+            "--wasm",
+            str(form_source),
+            "-o",
+            str(direct_wasm_path),
+        ]
+    )
+    if direct_compile_result.returncode != 0:
+        return "define-ulg-closure form direct compiler WASM export failed\n" + direct_compile_result.stdout
+    if not direct_wasm_path.exists() or direct_wasm_path.read_bytes()[:4] != b"\x00asm":
+        return "define-ulg-closure form direct compiler output is not WASM"
+
     form_bundle_dir = temp_root / "form-bundle"
     form_result = run(
         [

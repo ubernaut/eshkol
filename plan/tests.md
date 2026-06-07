@@ -25,8 +25,9 @@
   execution, and full-physics validation remain blocked. The same fixture now
   exports a source file with a top-level
   `(define-ulg-closure ...)` metadata form, verifies that the helper filters
-  that provenance-only form for AOT compilation, and keeps original source hash
-  and source-contract provenance intact.
+  that provenance-only form for AOT bundle compilation, verifies direct
+  `eshkol-run --wasm` compilation also treats the form as compiler metadata, and
+  keeps original source hash and source-contract provenance intact.
 - `git diff --check` catches whitespace and patch-format issues before commit.
 
 ## Current Known Gaps
