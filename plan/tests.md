@@ -20,8 +20,11 @@
   would permit smoke stubs. It also verifies the computed production dispatch
   preflight `checkResults`/`checkSummary` split: module hash, entry signature,
   non-stub host imports, f64 tensor memory binding, and smoke-stub rejection
-  pass; handler readiness, runtime execution, and full-physics validation
-  remain blocked.
+  pass; handler readiness, runtime execution, and full-physics validation remain
+  blocked. The same fixture now exports a source file with a top-level
+  `(define-ulg-closure ...)` metadata form, verifies that the helper filters
+  that provenance-only form for AOT compilation, and keeps original source hash
+  and source-contract provenance intact.
 - `git diff --check` catches whitespace and patch-format issues before commit.
 
 ## Current Known Gaps

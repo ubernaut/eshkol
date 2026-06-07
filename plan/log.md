@@ -1,5 +1,51 @@
 # Eshkol ULG Magnetar Tensor ABI Smoke Log
 
+## 2026-06-06 19:58:36 AKDT
+
+Prompt: Continue the core ULG triad plan without pivoting to SPH demo work.
+Advance an Eshkol production/runtime integration gate while keeping commits
+local and preserving scientific/full-physics blockers.
+
+Actions:
+
+- Inspected the existing ULG closure artifact helper and magnetar fixture tests.
+- Confirmed the helper already parsed source-level
+  `(define-ulg-closure ...)` metadata forms for provenance, but those forms
+  were not compile-safe if used in an actual `.esk` source passed to the AOT
+  WASM path.
+- Added a compile filter in `scripts/emit_ulg_closure_artifact.py` that strips
+  top-level `define-ulg-closure` metadata forms into a temporary compile source
+  while recording `provenance.sourceContractCompileFilter`.
+- Kept original source hashes, original source path, source contracts, and
+  source-contract drift checks tied to the unfiltered source.
+- Extended `ulg_magnetar_closure_fixture_test` to export a real source file with
+  a top-level `(define-ulg-closure ...)` form through
+  `export_ulg_closure_bundle.py`, verify the compile-filter metadata, and
+  confirm the production/scientific/full-physics flags remain blocked.
+
+Files touched:
+
+- `scripts/emit_ulg_closure_artifact.py`
+- `tests/toolchain/ulg_magnetar_closure_fixture_test.py`
+- `docs/breakdown/ULG_CLOSURE_ARTIFACTS.md`
+- `plan/plan.md`
+- `plan/tests.md`
+- `plan/log.md`
+
+Validation:
+
+- `python3 -m py_compile scripts/emit_ulg_closure_artifact.py scripts/export_ulg_closure_bundle.py tests/toolchain/ulg_magnetar_closure_fixture_test.py tests/toolchain/ulg_closure_artifact_test.py`:
+  passed.
+- `node --check site/static/eshkol-host-imports.js`: passed.
+- `ctest --test-dir build -R '^(ulg_closure_artifact_test|ulg_closure_bundle_export_test|ulg_magnetar_closure_fixture_test|eshkol_host_imports_smoke_test)$' --output-on-failure`:
+  passed, 4/4 tests.
+
+Open:
+
+- This is source-contract integration plumbing only. It does not implement the
+  production magnetar handler, production runtime execution, derivative
+  computation, or scientific/full-physics validation.
+
 ## 2026-06-06 15:19:59 AKDT
 
 Prompt: make the next bounded Eshkol-side advance toward real tensor-offset
