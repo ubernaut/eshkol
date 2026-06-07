@@ -187,3 +187,57 @@ Open blockers:
 - `productionHandlerBoundary.fullPhysicsValidation` remains `false`.
 - No production magnetar handler, production host-import implementation,
   derivative computation, or scientific/full-physics validation was added.
+
+## 2026-06-06 18:09:10 AKDT
+
+Prompt: keep working across ULG/PeerCompute/Eshkol, but do not pivot from the
+core technology to support an SPH demo.
+
+Actions:
+
+- Kept SPH/phase-change simulation work as downstream evidence only and
+  continued the core Eshkol production-dispatch boundary.
+- Added emitter-computed `dispatchPreflight.checkResults` and
+  `dispatchPreflight.checkSummary` evidence to exported magnetar closure
+  artifacts.
+- The computed evidence records eight required checks. Module hash, entry
+  signature, f64 tensor memory binding, and production smoke-stub rejection pass.
+  Non-stub host imports, handler readiness, runtime execution, and
+  full-physics validation remain blocked.
+- Fixed the module-hash check to compare `artifact.execution.module.sha256`
+  against `provenance.wasmSha256`, because top-level `outputs` are intentionally
+  replaced by tensor descriptors in the magnetar metadata.
+- Tightened artifact export validation and fixture tests so stale or falsified
+  dispatch-preflight evidence is rejected.
+- Updated `docs/breakdown/ULG_CLOSURE_ARTIFACTS.md`, `plan/plan.md`, and
+  `plan/tests.md`.
+
+Files touched:
+
+- `docs/breakdown/ULG_CLOSURE_ARTIFACTS.md`
+- `plan/plan.md`
+- `plan/log.md`
+- `plan/tests.md`
+- `schemas/ulg/magnetar_closure_contract.schema.json`
+- `scripts/emit_ulg_closure_artifact.py`
+- `tests/toolchain/ulg_magnetar_closure_fixture_test.py`
+
+Validation:
+
+- `python3 -m py_compile scripts/emit_ulg_closure_artifact.py tests/toolchain/ulg_magnetar_closure_fixture_test.py`:
+  passed.
+- `python3 -m json.tool schemas/ulg/magnetar_closure_contract.schema.json`:
+  passed.
+- `cmake --build build --target eshkol-run -j2`: passed.
+- `ctest --test-dir build -R '^(eshkol_host_imports_smoke_test|ulg_magnetar_closure_fixture_test)$' --output-on-failure`:
+  passed, 2/2 tests.
+
+Open blockers:
+
+- `productionHandlerBoundary.handlerReady` remains `false`.
+- `productionHandlerBoundary.runtimeExecution` remains `false`.
+- `productionHandlerBoundary.scientificValidation` remains `false`.
+- `productionHandlerBoundary.fullPhysicsValidation` remains `false`.
+- No production magnetar handler, production host-import implementation,
+  derivative computation, SPH-specific path, or scientific/full-physics
+  validation was added.

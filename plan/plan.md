@@ -30,7 +30,9 @@ declared input offsets and writes declared output tensor bytes.
 7. Add a production dispatch preflight requirements contract so ULG/PeerCompute
    adapters can reject runtime-smoke stubs and incomplete readiness before
    invoking the WASM handler.
-8. Run focused Eshkol tests, `git diff --check`, then commit locally.
+8. Add emitter-computed dispatch preflight check evidence so exported artifacts
+   report which production-dispatch checks pass today and which remain blocked.
+9. Run focused Eshkol tests, `git diff --check`, then commit locally.
 
 ## Remaining Non-Goals
 

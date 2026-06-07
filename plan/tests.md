@@ -16,7 +16,11 @@
   schema/metadata, verifies `execution.entryExport == "main"` under
   `--require-export main`, rejects scientific/full-physics overclaims, and
   rejects production host-import candidate and dispatch preflight drift that
-  would permit smoke stubs.
+  would permit smoke stubs. It also verifies the computed production dispatch
+  preflight `checkResults`/`checkSummary` split: module hash, entry signature,
+  f64 tensor memory binding, and smoke-stub rejection pass; non-stub imports,
+  handler readiness, runtime execution, and full-physics validation remain
+  blocked.
 - `git diff --check` catches whitespace and patch-format issues before commit.
 
 ## Current Known Gaps
