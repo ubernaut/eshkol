@@ -43,7 +43,10 @@ declared input offsets and writes declared output tensor bytes.
     magnetar WASM runs through production-candidate host imports for the
     deterministic tensor smoke fixture, while keeping production handler
     readiness and production runtime execution blocked.
-12. Run focused Eshkol tests, `git diff --check`, then commit locally.
+12. Treat top-level `(define-ulg-closure ...)` as compiler-level metadata so
+    direct `eshkol-run --wasm` compilation drops the declaration before runtime
+    codegen instead of treating it as an unknown function call.
+13. Run focused Eshkol tests, `git diff --check`, then commit locally.
 
 ## Remaining Non-Goals
 

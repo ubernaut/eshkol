@@ -151,15 +151,18 @@ The `.esk` source itself carries a non-executing
 `;; @define-ulg-closure ...` marker with schema
 `eshkol.ulg.define-ulg-closure-source.v0`. The artifact helper parses that
 source marker and records it under `provenance.sourceContracts[]`, which lets
-ULG/PeerCompute verify the source-level closure intent before a future compiler
-special form is wired. The helper also understands a top-level
+ULG/PeerCompute verify the source-level closure intent. The helper also
+understands a top-level
 `(define-ulg-closure ...)` metadata form with the same fields. When that form is
 present in a source passed to the AOT WASM path, the helper strips it into a
 temporary compile source, records `provenance.sourceContractCompileFilter`, and
-keeps `provenance.sourceSha256` tied to the original unfiltered source. Both
-syntaxes are provenance only; they still require `scientificValidation = false`
-plus `fullPhysicsValidation = false`. The helper also rejects source contracts
-that disagree with the emitted artifact's `closureKind`,
+keeps `provenance.sourceSha256` tied to the original unfiltered source. The
+compiler frontend also treats a top-level `(define-ulg-closure ...)` as
+metadata and drops it before runtime codegen, so direct `eshkol-run --wasm`
+compilation does not resolve it as a user function. Both syntaxes are
+provenance only; they still require `scientificValidation = false` plus
+`fullPhysicsValidation = false`. The helper also rejects source contracts that
+disagree with the emitted artifact's `closureKind`,
 `execution.entryExport`, or tensor-runtime contract ids, and it records explicit
 `provenance.sourceSha256` and `provenance.wasmSha256` hashes.
 

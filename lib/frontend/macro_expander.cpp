@@ -13,6 +13,23 @@
 
 namespace eshkol {
 
+namespace {
+
+constexpr const char* kUlgSourceContractForm = "define-ulg-closure";
+
+bool isUlgSourceContractMetadataForm(const eshkol_ast_t& ast) {
+    if (ast.type != ESHKOL_OP || ast.operation.op != ESHKOL_CALL_OP) {
+        return false;
+    }
+    const auto* call = &ast.operation.call_op;
+    return call->func &&
+           call->func->type == ESHKOL_VAR &&
+           call->func->variable.id &&
+           std::strcmp(call->func->variable.id, kUlgSourceContractForm) == 0;
+}
+
+} // namespace
+
 /**
  * @brief Constructs a macro expander with a single, empty global scope.
  */
@@ -111,10 +128,14 @@ std::vector<eshkol_ast_t> MacroExpander::expandAll(const std::vector<eshkol_ast_
         }
     }
 
-    // Second pass: expand macros (skip define-syntax forms)
+    // Second pass: expand macros (skip metadata-only forms)
     for (const auto& ast : asts) {
         if (ast.type == ESHKOL_OP && ast.operation.op == ESHKOL_DEFINE_SYNTAX_OP) {
             // Macro definitions don't produce runtime code
+            continue;
+        }
+        if (isUlgSourceContractMetadataForm(ast)) {
+            // ULG closure declarations are source-contract metadata, not runtime calls.
             continue;
         }
         result.push_back(expand(ast));
