@@ -65,6 +65,7 @@ PRODUCTION_HANDLER_REQUIRED_BLOCKERS = [
 PRODUCTION_DISPATCH_PREFLIGHT_REQUIRED_CHECKS = [
     "artifact-module-sha256-matches-module-ref",
     "entry-export-main-signature-i32-i32-to-i32",
+    "production-handler-contract-declared",
     "non-stub-host-imports-present",
     "f64-tensor-memory-binding-validated",
     "production-candidate-runtime-probe-passed",
@@ -76,6 +77,7 @@ PRODUCTION_DISPATCH_PREFLIGHT_REQUIRED_CHECKS = [
 PRODUCTION_DISPATCH_PREFLIGHT_PASSED_CHECKS = [
     "artifact-module-sha256-matches-module-ref",
     "entry-export-main-signature-i32-i32-to-i32",
+    "production-handler-contract-declared",
     "non-stub-host-imports-present",
     "f64-tensor-memory-binding-validated",
     "production-candidate-runtime-probe-passed",
@@ -580,6 +582,49 @@ def validate_artifact(artifact: dict[str, object], source_path: Path) -> str | N
         return "magnetar production handler boundary input ids are wrong"
     if production_boundary.get("outputTensorIds") != ["magnetar-closure-update", "closure-residual"]:
         return "magnetar production handler boundary output ids are wrong"
+    handler_contract = production_boundary.get("productionHandlerContract", {})
+    if handler_contract.get("schema") != "eshkol.ulg.production-handler-contract.v0":
+        return "magnetar production handler contract schema is wrong"
+    if handler_contract.get("status") != "declared-not-implemented":
+        return "magnetar production handler contract overstates implementation"
+    if handler_contract.get("handlerId") != production_boundary.get("handlerId"):
+        return "magnetar production handler contract id is wrong"
+    if handler_contract.get("dispatchSchema") != production_boundary.get("dispatchSchema"):
+        return "magnetar production handler contract dispatch schema is wrong"
+    if handler_contract.get("entryExport") != production_boundary.get("entryExport"):
+        return "magnetar production handler contract entry export is wrong"
+    if handler_contract.get("runtimeAbi") != production_boundary.get("runtimeAbi"):
+        return "magnetar production handler contract runtime ABI is wrong"
+    if handler_contract.get("tensorMemoryModel") != production_boundary.get("tensorMemoryModel"):
+        return "magnetar production handler contract memory model is wrong"
+    if handler_contract.get("inputTensorIds") != production_boundary.get("inputTensorIds"):
+        return "magnetar production handler contract input ids are wrong"
+    if handler_contract.get("outputTensorIds") != production_boundary.get("outputTensorIds"):
+        return "magnetar production handler contract output ids are wrong"
+    if handler_contract.get("invocation") != {
+        "moduleSource": "artifact.execution.module",
+        "entryExport": "main",
+        "argumentMode": "linear-memory-offsets",
+        "parameterTypes": ["i32", "i32"],
+        "resultTypes": ["i32"],
+        "inputOffsetParam": 0,
+        "outputOffsetParam": 1,
+        "expectedReturn": 0,
+    }:
+        return "magnetar production handler contract invocation is wrong"
+    if handler_contract.get("requiredEvidence") != [
+        "content-addressed-wasm-module",
+        "entry-export-main-signature-i32-i32-to-i32",
+        "production-candidate-host-imports",
+        "validated-f64-tensor-memory-binding",
+        "production-candidate-runtime-probe",
+        "production-magnetar-handler-implementation",
+        "production-handler-runtime-execution",
+        "full-physics-validation-pass",
+    ]:
+        return "magnetar production handler contract evidence list is wrong"
+    if handler_contract.get("blockedBy") != PRODUCTION_HANDLER_REQUIRED_BLOCKERS:
+        return "magnetar production handler contract blockers are wrong"
     module_ref = production_boundary.get("moduleRef", {})
     if module_ref.get("source") != "artifact.execution.module":
         return "magnetar production handler boundary module source is wrong"
@@ -770,6 +815,9 @@ def validate_artifact(artifact: dict[str, object], source_path: Path) -> str | N
     non_stub_result = check_result_by_name.get("non-stub-host-imports-present", {})
     if non_stub_result.get("status") != "pass" or non_stub_result.get("ready") is not True:
         return "magnetar production dispatch preflight non-stub import check did not pass"
+    handler_contract_result = check_result_by_name.get("production-handler-contract-declared", {})
+    if handler_contract_result.get("status") != "pass" or handler_contract_result.get("ready") is not True:
+        return "magnetar production dispatch preflight handler contract check did not pass"
     probe_result = check_result_by_name.get("production-candidate-runtime-probe-passed", {})
     if probe_result.get("status") != "pass" or probe_result.get("ready") is not True:
         return "magnetar production dispatch preflight production-candidate probe check did not pass"
@@ -1099,7 +1147,7 @@ def main(argv: list[str]) -> int:
         bad_check_summary_artifact = copy.deepcopy(artifact)
         bad_check_summary_artifact["validation"]["closureDescriptor"]["descriptorBinding"][
             "productionHandlerBoundary"
-        ]["dispatchPreflight"]["checkSummary"]["passedCount"] = 7
+        ]["dispatchPreflight"]["checkSummary"]["passedCount"] = 8
         if schema_validation_error(contract_schema, bad_check_summary_artifact) is None:
             return fail("magnetar production dispatch preflight check summary drift was not rejected")
 

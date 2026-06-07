@@ -360,6 +360,7 @@
         "handlerId",
         "handlerKind",
         "dispatchSchema",
+        "productionHandlerContract",
         "status",
         "handlerReady",
         "runtimeExecution",
@@ -396,6 +397,79 @@
         "tensorMemoryModel": { "const": "host-managed-linear-f64" },
         "inputTensorIds": { "const": ["magnetar-state-vector", "closure-control-vector"] },
         "outputTensorIds": { "const": ["magnetar-closure-update", "closure-residual"] },
+        "productionHandlerContract": {
+          "type": "object",
+          "required": [
+            "schema",
+            "status",
+            "handlerId",
+            "dispatchSchema",
+            "entryExport",
+            "runtimeAbi",
+            "tensorMemoryModel",
+            "inputTensorIds",
+            "outputTensorIds",
+            "invocation",
+            "requiredEvidence",
+            "blockedBy"
+          ],
+          "additionalProperties": true,
+          "properties": {
+            "schema": { "const": "eshkol.ulg.production-handler-contract.v0" },
+            "status": { "const": "declared-not-implemented" },
+            "handlerId": { "const": "eshkol:magnetar-closure:main:v0" },
+            "dispatchSchema": { "const": "peercompute.ulg.dispatch-service-handler-context.v0" },
+            "entryExport": { "const": "main" },
+            "runtimeAbi": {
+              "const": "wasm32-unknown-unknown:eshkol-host-imports-production-candidate-v0"
+            },
+            "tensorMemoryModel": { "const": "host-managed-linear-f64" },
+            "inputTensorIds": { "const": ["magnetar-state-vector", "closure-control-vector"] },
+            "outputTensorIds": { "const": ["magnetar-closure-update", "closure-residual"] },
+            "invocation": {
+              "type": "object",
+              "required": [
+                "moduleSource",
+                "entryExport",
+                "argumentMode",
+                "parameterTypes",
+                "resultTypes",
+                "inputOffsetParam",
+                "outputOffsetParam",
+                "expectedReturn"
+              ],
+              "additionalProperties": true,
+              "properties": {
+                "moduleSource": { "const": "artifact.execution.module" },
+                "entryExport": { "const": "main" },
+                "argumentMode": { "const": "linear-memory-offsets" },
+                "parameterTypes": { "const": ["i32", "i32"] },
+                "resultTypes": { "const": ["i32"] },
+                "inputOffsetParam": { "const": 0 },
+                "outputOffsetParam": { "const": 1 },
+                "expectedReturn": { "const": 0 }
+              }
+            },
+            "requiredEvidence": {
+              "const": [
+                "content-addressed-wasm-module",
+                "entry-export-main-signature-i32-i32-to-i32",
+                "production-candidate-host-imports",
+                "validated-f64-tensor-memory-binding",
+                "production-candidate-runtime-probe",
+                "production-magnetar-handler-implementation",
+                "production-handler-runtime-execution",
+                "full-physics-validation-pass"
+              ]
+            },
+            "blockedBy": {
+              "const": [
+                "production-magnetar-handler-not-implemented",
+                "full-physics-validation-not-run"
+              ]
+            }
+          }
+        },
         "moduleRef": {
           "type": "object",
           "required": ["source", "contentAddressing", "sha256Field"],
@@ -649,6 +723,7 @@
               "const": [
                 "artifact-module-sha256-matches-module-ref",
                 "entry-export-main-signature-i32-i32-to-i32",
+                "production-handler-contract-declared",
                 "non-stub-host-imports-present",
                 "f64-tensor-memory-binding-validated",
                 "production-candidate-runtime-probe-passed",
@@ -674,8 +749,8 @@
             },
             "checkResults": {
               "type": "array",
-              "minItems": 9,
-              "maxItems": 9,
+              "minItems": 10,
+              "maxItems": 10,
               "items": {
                 "type": "object",
                 "required": ["check", "status", "ready", "evidenceSource"],
@@ -685,6 +760,7 @@
                     "enum": [
                       "artifact-module-sha256-matches-module-ref",
                       "entry-export-main-signature-i32-i32-to-i32",
+                      "production-handler-contract-declared",
                       "non-stub-host-imports-present",
                       "f64-tensor-memory-binding-validated",
                       "production-candidate-runtime-probe-passed",
@@ -722,13 +798,14 @@
                 "status": { "const": "blocked" },
                 "ready": { "const": false },
                 "computedBy": { "const": "eshkol-ulg-closure-artifact-v0.3" },
-                "totalRequiredCheckCount": { "const": 9 },
-                "passedCount": { "const": 6 },
+                "totalRequiredCheckCount": { "const": 10 },
+                "passedCount": { "const": 7 },
                 "blockedCount": { "const": 3 },
                 "passedChecks": {
                   "const": [
                     "artifact-module-sha256-matches-module-ref",
                     "entry-export-main-signature-i32-i32-to-i32",
+                    "production-handler-contract-declared",
                     "non-stub-host-imports-present",
                     "f64-tensor-memory-binding-validated",
                     "production-candidate-runtime-probe-passed",

@@ -381,6 +381,47 @@
             "magnetar-closure-update",
             "closure-residual"
           ],
+          "productionHandlerContract": {
+            "schema": "eshkol.ulg.production-handler-contract.v0",
+            "status": "declared-not-implemented",
+            "handlerId": "eshkol:magnetar-closure:main:v0",
+            "dispatchSchema": "peercompute.ulg.dispatch-service-handler-context.v0",
+            "entryExport": "main",
+            "runtimeAbi": "wasm32-unknown-unknown:eshkol-host-imports-production-candidate-v0",
+            "tensorMemoryModel": "host-managed-linear-f64",
+            "inputTensorIds": [
+              "magnetar-state-vector",
+              "closure-control-vector"
+            ],
+            "outputTensorIds": [
+              "magnetar-closure-update",
+              "closure-residual"
+            ],
+            "invocation": {
+              "moduleSource": "artifact.execution.module",
+              "entryExport": "main",
+              "argumentMode": "linear-memory-offsets",
+              "parameterTypes": ["i32", "i32"],
+              "resultTypes": ["i32"],
+              "inputOffsetParam": 0,
+              "outputOffsetParam": 1,
+              "expectedReturn": 0
+            },
+            "requiredEvidence": [
+              "content-addressed-wasm-module",
+              "entry-export-main-signature-i32-i32-to-i32",
+              "production-candidate-host-imports",
+              "validated-f64-tensor-memory-binding",
+              "production-candidate-runtime-probe",
+              "production-magnetar-handler-implementation",
+              "production-handler-runtime-execution",
+              "full-physics-validation-pass"
+            ],
+            "blockedBy": [
+              "production-magnetar-handler-not-implemented",
+              "full-physics-validation-not-run"
+            ]
+          },
           "moduleRef": {
             "source": "artifact.execution.module",
             "contentAddressing": "required",
@@ -513,6 +554,7 @@
             "requiredChecks": [
               "artifact-module-sha256-matches-module-ref",
               "entry-export-main-signature-i32-i32-to-i32",
+              "production-handler-contract-declared",
               "non-stub-host-imports-present",
               "f64-tensor-memory-binding-validated",
               "production-candidate-runtime-probe-passed",

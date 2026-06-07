@@ -185,9 +185,13 @@ normalized four-family magnetar reference suite
 (`sha256:7d4e6372e49689d2202914e210af84d19d776dc6fbc5b7e08b19cbedfb71b455`),
 MoonLab closure-surface sample ids, and the reduced PeerCompute product-topology
 binding. The production handler remains `declared-not-executed`, and derivative
-production remains `declared-not-computed`. The production handler's
-`hostImports` section also separates the active deterministic runtime-smoke
-stubs from a `productionCandidate` requirements descriptor. That descriptor
+production remains `declared-not-computed`. The boundary now includes an
+`eshkol.ulg.production-handler-contract.v0` declaration that fixes the future
+handler id, dispatch schema, `main(i32, i32) -> i32` linear-memory-offset
+invocation, tensor ids, runtime ABI, and required evidence list without claiming
+implementation. The production handler's `hostImports` section also separates
+the active deterministic runtime-smoke stubs from a `productionCandidate`
+requirements descriptor. That descriptor
 requires non-stub runtime imports, validated f64 tensor memory imports, a
 production magnetar handler implementation, and a full-physics validation pass
 before the boundary can become production-ready. The same boundary carries a
@@ -198,16 +202,18 @@ args, expected output tensors, changed bytes, host import call counts, and keeps
 production handler/runtime/scientific readiness false. The
 `dispatchPreflight` requirements object for ULG/PeerCompute dispatch adapters
 requires module hash verification, the `main(i32, i32) -> i32` entry
-signature, non-stub host imports, validated f64 tensor memory binding, rejection
-of runtime-smoke stubs for production, the production-candidate runtime probe,
-handler/runtime readiness flags, and full-physics validation evidence. Its
+signature, a declared production-handler contract, non-stub host imports,
+validated f64 tensor memory binding, rejection of runtime-smoke stubs for
+production, the production-candidate runtime probe, handler/runtime readiness
+flags, and full-physics validation evidence. Its
 `status` remains `blocked` and `ready`
 remains `false`. During bundle export, Eshkol computes
 `dispatchPreflight.checkResults` and `dispatchPreflight.checkSummary` from the
 emitted artifact. The current fixture passes module hashing, entry signature,
-non-stub host imports, f64 tensor memory binding, production-candidate runtime
-probe, and smoke-stub rejection checks; it remains blocked on handler readiness,
-production runtime execution, and full-physics validation evidence.
+production-handler contract declaration, non-stub host imports, f64 tensor
+memory binding, production-candidate runtime probe, and smoke-stub rejection
+checks; it remains blocked on handler readiness, production runtime execution,
+and full-physics validation evidence.
 
 For an already-built module, pass the `.wasm` file instead:
 
@@ -331,7 +337,9 @@ The generated artifact includes the ULG closure schema's required fields:
   "production-candidate-runtime-imports-present"`. Its `productionCandidate`
   object names the non-stub host-runtime imports, tensor-memory imports,
   production handler implementation, and full-physics validation evidence that
-  remain required. Its `productionCandidateRuntimeProbe` records that
+  remain required, and its `productionHandlerContract` object declares the
+  future production handler invocation and evidence requirements without marking
+  the handler implemented. Its `productionCandidateRuntimeProbe` records that
   `main(131072, 131136)` runs through production-candidate host imports, writes
   the deterministic smoke tensors, and still does not claim production handler
   execution or physics readiness. Its `dispatchPreflight` object names the
