@@ -316,16 +316,18 @@ The generated artifact includes the ULG closure schema's required fields:
   `scientificValidation = false`, `sampleCount = 4`, and content hash
   `sha256:82ca16463d7ffe1d170adb266be61c3959b22a6c352751e99f0f510738a14165`.
   The same binding's `productionHandlerBoundary.hostImports` records
-  `runtimeScope = "deterministic-runtime-smoke-stubs"` and
-  `implementationStatus = "smoke-stubs-not-production"` while its
-  `productionCandidate` object names the non-stub host-runtime imports,
-  tensor-memory imports, production handler implementation, and full-physics
-  validation evidence that remain required. Its `dispatchPreflight` object names
-  the concrete checks a production dispatch adapter must satisfy before invoking
-  the WASM handler, while rejecting deterministic runtime-smoke stubs. The
-  exporter attaches computed preflight evidence so downstream ULG/PeerCompute
-  adapters can distinguish checks satisfied by the deterministic artifact from
-  the production blockers that are still deliberate non-goals.
+  `runtimeScope = "production-candidate-host-imports"` and
+  `implementationStatus =
+  "production-candidate-runtime-imports-present"`. Its `productionCandidate`
+  object names the non-stub host-runtime imports, tensor-memory imports,
+  production handler implementation, and full-physics validation evidence that
+  remain required. Its `dispatchPreflight` object names the concrete checks a
+  production dispatch adapter must satisfy before invoking the WASM handler,
+  while rejecting deterministic runtime-smoke stubs. The exporter attaches
+  computed preflight evidence so downstream ULG/PeerCompute adapters can
+  distinguish the five checks now satisfied by the production-candidate artifact
+  from the handler readiness, runtime execution, and full-physics blockers that
+  are still deliberate non-goals.
 - Optional `validation.closureDescriptor.descriptorBinding.tensorRuntimeContract`
   metadata. The magnetar fixture uses
   `schema = "eshkol.ulg.magnetar-closure-tensor-runtime-contract.v0"` to repeat
@@ -340,7 +342,7 @@ The generated artifact includes the ULG closure schema's required fields:
   metadata. This is a compact, hash-addressed form of the same tensor/runtime
   contract for downstream adapter probes. It records tensor byte lengths,
   sample-shape validation status, `runtimeAbi =
-  "wasm32-unknown-unknown:eshkol-host-imports-smoke-v0"`, and
+  "wasm32-unknown-unknown:eshkol-host-imports-production-candidate-v0"`, and
   `executionClaim = "deterministic-tensor-runtime-smoke-only"`. The
   entry-export offset probe now records `status = "runtime-smoke-passed"`,
   `entryExportConsumesOffsets = true`,

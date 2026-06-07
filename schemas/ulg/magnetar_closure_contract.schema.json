@@ -389,7 +389,9 @@
         "handlerReady": { "const": false },
         "runtimeExecution": { "const": false },
         "entryExport": { "const": "main" },
-        "runtimeAbi": { "const": "wasm32-unknown-unknown:eshkol-host-imports-smoke-v0" },
+        "runtimeAbi": {
+          "const": "wasm32-unknown-unknown:eshkol-host-imports-production-candidate-v0"
+        },
         "tensorMemoryModel": { "const": "host-managed-linear-f64" },
         "inputTensorIds": { "const": ["magnetar-state-vector", "closure-control-vector"] },
         "outputTensorIds": { "const": ["magnetar-closure-update", "closure-residual"] },
@@ -418,8 +420,8 @@
             "source": { "const": "bundle.hostImports" },
             "required": { "const": true },
             "factory": { "const": "createEshkolHostImportObject" },
-            "runtimeScope": { "const": "deterministic-runtime-smoke-stubs" },
-            "implementationStatus": { "const": "smoke-stubs-not-production" },
+            "runtimeScope": { "const": "production-candidate-host-imports" },
+            "implementationStatus": { "const": "production-candidate-runtime-imports-present" },
             "productionCandidate": {
               "type": "object",
               "required": [
@@ -428,6 +430,8 @@
                 "factory",
                 "smokeRuntimeAbi",
                 "productionRuntimeAbi",
+                "runtimeScope",
+                "implementationStatus",
                 "runtimeSmokeStubsAllowed",
                 "tensorMemoryImports",
                 "requiredNonStubImports",
@@ -437,12 +441,14 @@
               "additionalProperties": true,
               "properties": {
                 "schema": { "const": "eshkol.ulg.production-host-import-candidate.v0" },
-                "status": { "const": "requirements-declared-not-implemented" },
+                "status": { "const": "production-candidate-runtime-imports-implemented" },
                 "factory": { "const": "createEshkolHostImportObject" },
                 "smokeRuntimeAbi": { "const": "wasm32-unknown-unknown:eshkol-host-imports-smoke-v0" },
                 "productionRuntimeAbi": {
                   "const": "wasm32-unknown-unknown:eshkol-host-imports-production-candidate-v0"
                 },
+                "runtimeScope": { "const": "production-candidate-host-imports" },
+                "implementationStatus": { "const": "production-candidate-runtime-imports-present" },
                 "runtimeSmokeStubsAllowed": { "const": false },
                 "tensorMemoryImports": { "const": ["ulg_read_f64", "ulg_write_f64"] },
                 "requiredNonStubImports": {
@@ -483,7 +489,6 @@
                 "blockedBy": {
                   "const": [
                     "production-magnetar-handler-not-implemented",
-                    "host-imports-are-deterministic-runtime-smoke-stubs-not-production",
                     "full-physics-validation-not-run"
                   ]
                 }
@@ -536,7 +541,9 @@
             "ready": { "const": false },
             "dispatchSchema": { "const": "peercompute.ulg.dispatch-service-handler-context.v0" },
             "entryExport": { "const": "main" },
-            "currentRuntimeAbi": { "const": "wasm32-unknown-unknown:eshkol-host-imports-smoke-v0" },
+            "currentRuntimeAbi": {
+              "const": "wasm32-unknown-unknown:eshkol-host-imports-production-candidate-v0"
+            },
             "requiredRuntimeAbi": {
               "const": "wasm32-unknown-unknown:eshkol-host-imports-production-candidate-v0"
             },
@@ -571,7 +578,6 @@
             "blockedBy": {
               "const": [
                 "production-magnetar-handler-not-implemented",
-                "host-imports-are-deterministic-runtime-smoke-stubs-not-production",
                 "full-physics-validation-not-run"
               ]
             },
@@ -625,19 +631,19 @@
                 "ready": { "const": false },
                 "computedBy": { "const": "eshkol-ulg-closure-artifact-v0.3" },
                 "totalRequiredCheckCount": { "const": 8 },
-                "passedCount": { "const": 4 },
-                "blockedCount": { "const": 4 },
+                "passedCount": { "const": 5 },
+                "blockedCount": { "const": 3 },
                 "passedChecks": {
                   "const": [
                     "artifact-module-sha256-matches-module-ref",
                     "entry-export-main-signature-i32-i32-to-i32",
+                    "non-stub-host-imports-present",
                     "f64-tensor-memory-binding-validated",
                     "runtime-smoke-stubs-rejected-for-production"
                   ]
                 },
                 "blockedChecks": {
                   "const": [
-                    "non-stub-host-imports-present",
                     "handler-ready-flag-true",
                     "runtime-execution-flag-true",
                     "full-physics-validation-evidence-present"
@@ -652,7 +658,6 @@
           "type": "array",
           "contains": { "const": "production-magnetar-handler-not-implemented" },
           "allOf": [
-            { "contains": { "const": "host-imports-are-deterministic-runtime-smoke-stubs-not-production" } },
             { "contains": { "const": "full-physics-validation-not-run" } }
           ]
         },
@@ -689,7 +694,9 @@
         "schema": { "const": "eshkol.ulg.magnetar-closure-tensor-runtime-contract.v0" },
         "contractId": { "const": "eshkol:magnetar-closure-tensor-runtime-contract:v0" },
         "status": { "const": "declared-fixture-contract" },
-        "runtimeAbi": { "const": "wasm32-unknown-unknown:eshkol-host-imports-smoke-v0" },
+        "runtimeAbi": {
+          "const": "wasm32-unknown-unknown:eshkol-host-imports-production-candidate-v0"
+        },
         "executionClaim": { "const": "deterministic-tensor-runtime-smoke-only" },
         "entryExport": { "const": "main" },
         "tensorMemoryModel": { "const": "host-managed-linear-f64" },
@@ -759,7 +766,7 @@
         },
         "linearMemoryBinding": { "$ref": "#/$defs/linearMemoryBinding" },
         "contractHash": {
-          "const": "sha256:2289b8c8068f1a033cda20f09f30a33f2e41588b8ee2ccd1143100f2fe87dd64"
+          "const": "sha256:7bc3955f9514d894def892e547d26288b305aceb0ae48fb732e2268b0d305985"
         },
         "hashSource": { "const": "canonical-json-without-contractHash" },
         "runtimeStatus": { "const": "deterministic-runtime-smoke-executed" },

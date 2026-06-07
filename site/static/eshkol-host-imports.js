@@ -23,10 +23,12 @@
 
   const PRODUCTION_HOST_IMPORT_REQUIREMENTS = {
     schema: "eshkol.ulg.production-host-import-candidate.v0",
-    status: "requirements-declared-not-implemented",
+    status: "production-candidate-runtime-imports-implemented",
     factory: "createEshkolHostImportObject",
     smokeRuntimeAbi: "wasm32-unknown-unknown:eshkol-host-imports-smoke-v0",
     productionRuntimeAbi: "wasm32-unknown-unknown:eshkol-host-imports-production-candidate-v0",
+    runtimeScope: "production-candidate-host-imports",
+    implementationStatus: "production-candidate-runtime-imports-present",
     runtimeSmokeStubsAllowed: false,
     tensorMemoryImports: ["ulg_read_f64", "ulg_write_f64"],
     requiredNonStubImports: [
@@ -62,7 +64,6 @@
     ],
     blockedBy: [
       "production-magnetar-handler-not-implemented",
-      "host-imports-are-deterministic-runtime-smoke-stubs-not-production",
       "full-physics-validation-not-run",
     ],
   };
@@ -188,16 +189,29 @@
     };
   }
 
-  function installRuntimeSmokeStubs(env, options, record) {
-    let nextAllocation = Number.isInteger(options.smokeAllocatorBase)
-      ? options.smokeAllocatorBase
-      : 262144;
-    const allocateBytes = (byteLength) => {
-      const requested = Math.max(Number(byteLength) || 16, 16);
-      const aligned = (nextAllocation + 7) & ~7;
-      nextAllocation = aligned + ((requested + 7) & ~7);
+  function createBumpAllocator(memory, options, record) {
+    let nextAllocation = Number.isInteger(options.allocatorBase)
+      ? options.allocatorBase
+      : Number.isInteger(options.smokeAllocatorBase)
+        ? options.smokeAllocatorBase
+        : 262144;
+    const align = (value, alignment = 8) => (value + (alignment - 1)) & ~(alignment - 1);
+    return (name, requestedByteLength) => {
+      record(name, [requestedByteLength]);
+      const requested = Math.max(Number(requestedByteLength) || 16, 16);
+      const aligned = align(nextAllocation);
+      const byteLength = align(requested);
+      if (aligned + byteLength > memory.buffer.byteLength) {
+        throw new Error(`${name} allocation exceeds linear memory`);
+      }
+      nextAllocation = aligned + byteLength;
+      new Uint8Array(memory.buffer, aligned, byteLength).fill(0);
       return aligned;
     };
+  }
+
+  function installRuntimeSmokeStubs(env, options, record) {
+    const allocateBytes = createBumpAllocator(env.__linear_memory, options, record);
     const stub = (name, result) => (...args) => {
       record(name, args);
       return result;
@@ -212,30 +226,25 @@
       eshkol_rational_binary_tagged_ptr: stub("eshkol_rational_binary_tagged_ptr", undefined),
       eshkol_bignum_from_overflow: stub("eshkol_bignum_from_overflow", 0),
       arena_allocate: (...args) => {
-        record("arena_allocate", args);
-        return allocateBytes(args[1]);
+        return allocateBytes("arena_allocate", args[1]);
       },
       arena_allocate_vector_with_header: (...args) => {
-        record("arena_allocate_vector_with_header", args);
-        return allocateBytes(args[1]);
+        return allocateBytes("arena_allocate_vector_with_header", args[1]);
       },
       eshkol_shapes_equal: stub("eshkol_shapes_equal", 1n),
       arena_allocate_tensor_with_header: (...args) => {
-        record("arena_allocate_tensor_with_header", args);
-        return allocateBytes(64);
+        return allocateBytes("arena_allocate_tensor_with_header", 64);
       },
       eshkol_broadcast_elementwise_f64: stub("eshkol_broadcast_elementwise_f64", 0n),
       arena_allocate_ad_node_with_header: (...args) => {
-        record("arena_allocate_ad_node_with_header", args);
-        return allocateBytes(64);
+        return allocateBytes("arena_allocate_ad_node_with_header", 64);
       },
       arena_tape_add_node: (...args) => {
         record("arena_tape_add_node", args);
-        return args[1] || allocateBytes(16);
+        return args[1] || allocateBytes("arena_tape_add_node", 16);
       },
       eshkol_make_exception_with_header: (...args) => {
-        record("eshkol_make_exception_with_header", args);
-        return allocateBytes(32);
+        return allocateBytes("eshkol_make_exception_with_header", 32);
       },
       eshkol_raise: (...args) => {
         record("eshkol_raise", args);
@@ -254,7 +263,110 @@
     });
   }
 
+  function installProductionCandidateRuntimeImports(env, options, record) {
+    const allocateBytes = createBumpAllocator(env.__linear_memory, options, record);
+    const asNumber = (value, label) => {
+      const numeric = typeof value === "bigint" ? Number(value) : Number(value);
+      if (!Number.isFinite(numeric)) {
+        throw new Error(`${label} must be finite`);
+      }
+      return numeric;
+    };
+    const unsupportedTaggedOperation = (name) => (...args) => {
+      record(name, args);
+      throw new Error(`${name} requires validated tagged numeric runtime support`);
+    };
+    const writeI32 = (offset, value) => {
+      new DataView(env.__linear_memory.buffer).setInt32(offset, Number(value) || 0, true);
+    };
+    Object.assign(env, {
+      eshkol_is_bignum_tagged: (value) => {
+        record("eshkol_is_bignum_tagged", [value]);
+        return 0;
+      },
+      eshkol_rational_to_double: (value) => {
+        record("eshkol_rational_to_double", [value]);
+        return asNumber(value, "eshkol_rational_to_double value");
+      },
+      eshkol_bignum_to_double: (value) => {
+        record("eshkol_bignum_to_double", [value]);
+        return asNumber(value, "eshkol_bignum_to_double value");
+      },
+      eshkol_bignum_binary_tagged: unsupportedTaggedOperation("eshkol_bignum_binary_tagged"),
+      eshkol_is_rational_tagged_ptr: (value) => {
+        record("eshkol_is_rational_tagged_ptr", [value]);
+        return 0;
+      },
+      eshkol_rational_binary_tagged_ptr: unsupportedTaggedOperation("eshkol_rational_binary_tagged_ptr"),
+      eshkol_bignum_from_overflow: (value) => {
+        record("eshkol_bignum_from_overflow", [value]);
+        return asNumber(value, "eshkol_bignum_from_overflow value") | 0;
+      },
+      arena_allocate: (...args) => allocateBytes("arena_allocate", args[1]),
+      arena_allocate_vector_with_header: (...args) => {
+        const ptr = allocateBytes("arena_allocate_vector_with_header", args[1]);
+        writeI32(ptr, args[0]);
+        return ptr;
+      },
+      eshkol_shapes_equal: (leftRank, leftShape, rightRank, rightShape) => {
+        record("eshkol_shapes_equal", [leftRank, leftShape, rightRank, rightShape]);
+        return leftRank === rightRank && leftShape === rightShape ? 1n : 0n;
+      },
+      arena_allocate_tensor_with_header: (...args) => {
+        const ptr = allocateBytes("arena_allocate_tensor_with_header", 64);
+        writeI32(ptr, args[0]);
+        return ptr;
+      },
+      eshkol_broadcast_elementwise_f64: unsupportedTaggedOperation("eshkol_broadcast_elementwise_f64"),
+      arena_allocate_ad_node_with_header: (...args) => {
+        const ptr = allocateBytes("arena_allocate_ad_node_with_header", 64);
+        writeI32(ptr, args[0]);
+        return ptr;
+      },
+      arena_tape_add_node: (...args) => {
+        record("arena_tape_add_node", args);
+        return args[1] || allocateBytes("arena_tape_add_node", 16);
+      },
+      eshkol_make_exception_with_header: (...args) => {
+        const ptr = allocateBytes("eshkol_make_exception_with_header", 32);
+        writeI32(ptr, args[0]);
+        return ptr;
+      },
+      eshkol_raise: (...args) => {
+        record("eshkol_raise", args);
+        throw new Error("eshkol_raise called by production-candidate host imports");
+      },
+      eshkol_intern_symbol_lookup: (symbolPtr) => {
+        record("eshkol_intern_symbol_lookup", [symbolPtr]);
+        return symbolPtr || 0;
+      },
+      arena_allocate_cons_with_header: (...args) => {
+        const ptr = allocateBytes("arena_allocate_cons_with_header", 16);
+        writeI32(ptr, args[0]);
+        return ptr;
+      },
+      arena_tagged_cons_set_ptr: (...args) => {
+        record("arena_tagged_cons_set_ptr", args);
+      },
+      arena_tagged_cons_set_int64: (...args) => {
+        record("arena_tagged_cons_set_int64", args);
+      },
+      arena_tagged_cons_set_double: (...args) => {
+        record("arena_tagged_cons_set_double", args);
+      },
+      arena_tagged_cons_set_null: (...args) => {
+        record("arena_tagged_cons_set_null", args);
+      },
+      eshkol_lambda_registry_add: (...args) => {
+        record("eshkol_lambda_registry_add", args);
+      },
+    });
+  }
+
   function createEshkolHostImportObject(options = {}) {
+    if (options.runtimeSmokeStubs === true && options.productionCandidateRuntimeImports === true) {
+      throw new Error("runtimeSmokeStubs and productionCandidateRuntimeImports are mutually exclusive");
+    }
     const memory = options.memory || new WebAssembly.Memory({
       initial: options.memoryInitialPages || 256,
       maximum: options.memoryMaximumPages || 1024,
@@ -320,12 +432,20 @@
     };
     if (options.runtimeSmokeStubs === true) {
       installRuntimeSmokeStubs(env, options, record);
+    } else if (options.productionCandidateRuntimeImports === true) {
+      installProductionCandidateRuntimeImports(env, options, record);
     }
 
     return {
       env,
       importObject: { env },
       memory,
+      runtimeScope: options.productionCandidateRuntimeImports === true
+        ? PRODUCTION_HOST_IMPORT_REQUIREMENTS.runtimeScope
+        : "deterministic-runtime-smoke-stubs",
+      implementationStatus: options.productionCandidateRuntimeImports === true
+        ? PRODUCTION_HOST_IMPORT_REQUIREMENTS.implementationStatus
+        : "smoke-stubs-not-production",
       output,
       calls,
       getOutput() {

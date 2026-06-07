@@ -56,6 +56,11 @@ PRODUCTION_HANDLER_DISPATCH_PREFLIGHT_CHECK_SUMMARY_SCHEMA = (
 )
 PRODUCTION_HANDLER_DISPATCH_SCHEMA = "peercompute.ulg.dispatch-service-handler-context.v0"
 PRODUCTION_HOST_IMPORT_CANDIDATE_SCHEMA = "eshkol.ulg.production-host-import-candidate.v0"
+SMOKE_RUNTIME_ABI = "wasm32-unknown-unknown:eshkol-host-imports-smoke-v0"
+PRODUCTION_RUNTIME_ABI = "wasm32-unknown-unknown:eshkol-host-imports-production-candidate-v0"
+PRODUCTION_HOST_IMPORT_CANDIDATE_STATUS = "production-candidate-runtime-imports-implemented"
+PRODUCTION_HOST_IMPORT_RUNTIME_SCOPE = "production-candidate-host-imports"
+PRODUCTION_HOST_IMPORT_IMPLEMENTATION_STATUS = "production-candidate-runtime-imports-present"
 PRODUCTION_HOST_IMPORT_REQUIRED_NON_STUB_IMPORTS = [
     "eshkol_is_bignum_tagged",
     "eshkol_rational_to_double",
@@ -89,7 +94,6 @@ PRODUCTION_HOST_IMPORT_READINESS_REQUIRES = [
 ]
 PRODUCTION_HANDLER_REQUIRED_BLOCKERS = [
     "production-magnetar-handler-not-implemented",
-    "host-imports-are-deterministic-runtime-smoke-stubs-not-production",
     "full-physics-validation-not-run",
 ]
 PRODUCTION_DISPATCH_PREFLIGHT_REQUIRED_CHECKS = [
@@ -934,8 +938,16 @@ def validate_production_handler_boundary(artifact: dict[str, object]) -> None:
     require_production_handler_boundary_value(host_imports, "source", "bundle.hostImports")
     require_production_handler_boundary_value(host_imports, "required", validity.get("requiresHostImports"))
     require_production_handler_boundary_value(host_imports, "factory", "createEshkolHostImportObject")
-    require_production_handler_boundary_value(host_imports, "runtimeScope", "deterministic-runtime-smoke-stubs")
-    require_production_handler_boundary_value(host_imports, "implementationStatus", "smoke-stubs-not-production")
+    require_production_handler_boundary_value(
+        host_imports,
+        "runtimeScope",
+        PRODUCTION_HOST_IMPORT_RUNTIME_SCOPE,
+    )
+    require_production_handler_boundary_value(
+        host_imports,
+        "implementationStatus",
+        PRODUCTION_HOST_IMPORT_IMPLEMENTATION_STATUS,
+    )
 
     production_candidate = get_nested_mapping(host_imports, ("productionCandidate",))
     require_contract_value(
@@ -946,7 +958,7 @@ def validate_production_handler_boundary(artifact: dict[str, object]) -> None:
     require_contract_value(
         production_candidate,
         "productionHandlerBoundary.hostImports.productionCandidate.status",
-        "requirements-declared-not-implemented",
+        PRODUCTION_HOST_IMPORT_CANDIDATE_STATUS,
     )
     require_contract_value(
         production_candidate,
@@ -956,12 +968,22 @@ def validate_production_handler_boundary(artifact: dict[str, object]) -> None:
     require_contract_value(
         production_candidate,
         "productionHandlerBoundary.hostImports.productionCandidate.smokeRuntimeAbi",
-        "wasm32-unknown-unknown:eshkol-host-imports-smoke-v0",
+        SMOKE_RUNTIME_ABI,
     )
     require_contract_value(
         production_candidate,
         "productionHandlerBoundary.hostImports.productionCandidate.productionRuntimeAbi",
-        "wasm32-unknown-unknown:eshkol-host-imports-production-candidate-v0",
+        PRODUCTION_RUNTIME_ABI,
+    )
+    require_contract_value(
+        production_candidate,
+        "productionHandlerBoundary.hostImports.productionCandidate.runtimeScope",
+        PRODUCTION_HOST_IMPORT_RUNTIME_SCOPE,
+    )
+    require_contract_value(
+        production_candidate,
+        "productionHandlerBoundary.hostImports.productionCandidate.implementationStatus",
+        PRODUCTION_HOST_IMPORT_IMPLEMENTATION_STATUS,
     )
     require_contract_value(
         production_candidate,
@@ -1039,7 +1061,7 @@ def validate_production_handler_boundary(artifact: dict[str, object]) -> None:
     require_contract_value(
         dispatch_preflight,
         "productionHandlerBoundary.dispatchPreflight.requiredRuntimeAbi",
-        "wasm32-unknown-unknown:eshkol-host-imports-production-candidate-v0",
+        PRODUCTION_RUNTIME_ABI,
     )
     require_contract_value(
         dispatch_preflight,

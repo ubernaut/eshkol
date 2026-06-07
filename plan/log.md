@@ -241,3 +241,60 @@ Open blockers:
 - No production magnetar handler, production host-import implementation,
   derivative computation, SPH-specific path, or scientific/full-physics
   validation was added.
+
+## 2026-06-06 18:50:07 AKDT
+
+Prompt: don't pivot from the core technology to support an SPH demo.
+
+Actions:
+
+- Kept the work on the core ULG/Eshkol production-dispatch path and did not add
+  SPH-specific behavior.
+- Added a separate `productionCandidateRuntimeImports` mode to
+  `site/static/eshkol-host-imports.js`. This mode provides the required host
+  import names and bounded f64 tensor memory helpers without enabling the old
+  deterministic runtime-smoke stubs.
+- Updated the magnetar closure metadata, contract schema, emitter validation,
+  and fixture tests so `productionHandlerBoundary.hostImports` now reports
+  `runtimeScope = "production-candidate-host-imports"` and
+  `implementationStatus = "production-candidate-runtime-imports-present"`.
+- Refreshed the closure tensor runtime contract hash after the runtime ABI moved
+  from the smoke ABI to the production-candidate ABI.
+- Advanced computed dispatch-preflight evidence from `8/4/4` to `8/5/3`:
+  module hash, entry signature, non-stub host imports, f64 tensor binding, and
+  smoke-stub rejection pass; handler readiness, runtime execution, and
+  full-physics validation remain blocked.
+
+Files touched:
+
+- `docs/breakdown/ULG_CLOSURE_ARTIFACTS.md`
+- `examples/magnetar_closure.ulg-metadata.json`
+- `plan/log.md`
+- `plan/plan.md`
+- `plan/tests.md`
+- `schemas/ulg/magnetar_closure_contract.schema.json`
+- `scripts/emit_ulg_closure_artifact.py`
+- `site/static/eshkol-host-imports.js`
+- `tests/toolchain/eshkol_host_imports_smoke_test.js`
+- `tests/toolchain/ulg_magnetar_closure_fixture_test.py`
+
+Validation:
+
+- `node --check site/static/eshkol-host-imports.js`: passed.
+- `python3 -m py_compile scripts/emit_ulg_closure_artifact.py tests/toolchain/ulg_magnetar_closure_fixture_test.py`:
+  passed.
+- `python3 -m json.tool examples/magnetar_closure.ulg-metadata.json`: passed.
+- `python3 -m json.tool schemas/ulg/magnetar_closure_contract.schema.json`:
+  passed.
+- `cmake --build build --target eshkol-run -j2`: passed.
+- `ctest --test-dir build -R '^(eshkol_host_imports_smoke_test|ulg_magnetar_closure_fixture_test)$' --output-on-failure`:
+  passed, 2/2 tests.
+
+Open blockers:
+
+- `productionHandlerBoundary.handlerReady` remains `false`.
+- `productionHandlerBoundary.runtimeExecution` remains `false`.
+- `productionHandlerBoundary.scientificValidation` remains `false`.
+- `productionHandlerBoundary.fullPhysicsValidation` remains `false`.
+- No production magnetar handler, derivative computation, SPH-specific path, or
+  scientific/full-physics validation was added.

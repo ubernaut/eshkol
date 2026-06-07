@@ -32,11 +32,14 @@ declared input offsets and writes declared output tensor bytes.
    invoking the WASM handler.
 8. Add emitter-computed dispatch preflight check evidence so exported artifacts
    report which production-dispatch checks pass today and which remain blocked.
-9. Run focused Eshkol tests, `git diff --check`, then commit locally.
+9. Implement a production-candidate host-import mode for the ULG f64 tensor
+   runtime surface so non-stub host imports can be distinguished from
+   deterministic smoke stubs without claiming production handler readiness.
+10. Run focused Eshkol tests, `git diff --check`, then commit locally.
 
 ## Remaining Non-Goals
 
 - No production magnetar handler.
-- No production host-import implementation.
+- No production handler runtime execution.
 - No derivative computation.
 - No scientific or full-physics validation.
