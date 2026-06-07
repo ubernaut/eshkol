@@ -60,7 +60,6 @@ PRODUCTION_HOST_IMPORT_READINESS_REQUIRES = [
 ]
 PRODUCTION_HANDLER_REQUIRED_BLOCKERS = [
     "production-magnetar-handler-not-implemented",
-    "host-imports-are-deterministic-runtime-smoke-stubs-not-production",
     "full-physics-validation-not-run",
 ]
 PRODUCTION_DISPATCH_PREFLIGHT_REQUIRED_CHECKS = [
@@ -76,11 +75,11 @@ PRODUCTION_DISPATCH_PREFLIGHT_REQUIRED_CHECKS = [
 PRODUCTION_DISPATCH_PREFLIGHT_PASSED_CHECKS = [
     "artifact-module-sha256-matches-module-ref",
     "entry-export-main-signature-i32-i32-to-i32",
+    "non-stub-host-imports-present",
     "f64-tensor-memory-binding-validated",
     "runtime-smoke-stubs-rejected-for-production",
 ]
 PRODUCTION_DISPATCH_PREFLIGHT_BLOCKED_CHECKS = [
-    "non-stub-host-imports-present",
     "handler-ready-flag-true",
     "runtime-execution-flag-true",
     "full-physics-validation-evidence-present",
@@ -571,7 +570,7 @@ def validate_artifact(artifact: dict[str, object], source_path: Path) -> str | N
         return "magnetar production handler boundary overstates runtime execution"
     if production_boundary.get("entryExport") != "main":
         return "magnetar production handler boundary entry export is wrong"
-    if production_boundary.get("runtimeAbi") != "wasm32-unknown-unknown:eshkol-host-imports-smoke-v0":
+    if production_boundary.get("runtimeAbi") != "wasm32-unknown-unknown:eshkol-host-imports-production-candidate-v0":
         return "magnetar production handler boundary runtime ABI is wrong"
     if production_boundary.get("tensorMemoryModel") != "host-managed-linear-f64":
         return "magnetar production handler boundary memory model is wrong"
@@ -593,14 +592,14 @@ def validate_artifact(artifact: dict[str, object], source_path: Path) -> str | N
         return "magnetar production handler boundary lost host import requirement"
     if host_imports.get("factory") != "createEshkolHostImportObject":
         return "magnetar production handler boundary host import factory is wrong"
-    if host_imports.get("runtimeScope") != "deterministic-runtime-smoke-stubs":
+    if host_imports.get("runtimeScope") != "production-candidate-host-imports":
         return "magnetar production handler boundary host import runtime scope is wrong"
-    if host_imports.get("implementationStatus") != "smoke-stubs-not-production":
+    if host_imports.get("implementationStatus") != "production-candidate-runtime-imports-present":
         return "magnetar production handler boundary host import implementation status is wrong"
     production_candidate = host_imports.get("productionCandidate", {})
     if production_candidate.get("schema") != "eshkol.ulg.production-host-import-candidate.v0":
         return "magnetar production host import candidate schema is wrong"
-    if production_candidate.get("status") != "requirements-declared-not-implemented":
+    if production_candidate.get("status") != "production-candidate-runtime-imports-implemented":
         return "magnetar production host import candidate status is wrong"
     if production_candidate.get("factory") != "createEshkolHostImportObject":
         return "magnetar production host import candidate factory is wrong"
@@ -610,6 +609,10 @@ def validate_artifact(artifact: dict[str, object], source_path: Path) -> str | N
         "wasm32-unknown-unknown:eshkol-host-imports-production-candidate-v0"
     ):
         return "magnetar production host import candidate ABI is wrong"
+    if production_candidate.get("runtimeScope") != "production-candidate-host-imports":
+        return "magnetar production host import candidate runtime scope is wrong"
+    if production_candidate.get("implementationStatus") != "production-candidate-runtime-imports-present":
+        return "magnetar production host import candidate implementation status is wrong"
     if production_candidate.get("runtimeSmokeStubsAllowed") is not False:
         return "magnetar production host import candidate permits smoke stubs"
     if production_candidate.get("tensorMemoryImports") != ["ulg_read_f64", "ulg_write_f64"]:
@@ -691,10 +694,8 @@ def validate_artifact(artifact: dict[str, object], source_path: Path) -> str | N
     if observed_module_hash.get("moduleSha256") != observed_module_hash.get("provenanceWasmSha256"):
         return "magnetar production dispatch preflight module hash evidence diverged"
     non_stub_result = check_result_by_name.get("non-stub-host-imports-present", {})
-    if non_stub_result.get("status") != "blocked" or non_stub_result.get("ready") is not False:
-        return "magnetar production dispatch preflight non-stub import check did not block"
-    if non_stub_result.get("blocker") != "host-imports-are-deterministic-runtime-smoke-stubs-not-production":
-        return "magnetar production dispatch preflight non-stub import blocker is wrong"
+    if non_stub_result.get("status") != "pass" or non_stub_result.get("ready") is not True:
+        return "magnetar production dispatch preflight non-stub import check did not pass"
     check_summary = dispatch_preflight.get("checkSummary", {})
     if check_summary.get("schema") != "eshkol.ulg.production-handler-dispatch-preflight-check-summary.v0":
         return "magnetar production dispatch preflight check summary schema is wrong"
@@ -731,7 +732,7 @@ def validate_artifact(artifact: dict[str, object], source_path: Path) -> str | N
         return "magnetar tensor runtime contract id is wrong"
     if tensor_runtime_contract.get("status") != "declared-fixture-contract":
         return "magnetar tensor runtime contract status is wrong"
-    if tensor_runtime_contract.get("runtimeAbi") != "wasm32-unknown-unknown:eshkol-host-imports-smoke-v0":
+    if tensor_runtime_contract.get("runtimeAbi") != "wasm32-unknown-unknown:eshkol-host-imports-production-candidate-v0":
         return "magnetar tensor runtime ABI is wrong"
     if tensor_runtime_contract.get("executionClaim") != "deterministic-tensor-runtime-smoke-only":
         return "magnetar tensor runtime execution claim is wrong"
@@ -956,7 +957,7 @@ def main(argv: list[str]) -> int:
         bad_check_summary_artifact = copy.deepcopy(artifact)
         bad_check_summary_artifact["validation"]["closureDescriptor"]["descriptorBinding"][
             "productionHandlerBoundary"
-        ]["dispatchPreflight"]["checkSummary"]["passedCount"] = 5
+        ]["dispatchPreflight"]["checkSummary"]["passedCount"] = 6
         if schema_validation_error(contract_schema, bad_check_summary_artifact) is None:
             return fail("magnetar production dispatch preflight check summary drift was not rejected")
 

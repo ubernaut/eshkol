@@ -115,7 +115,9 @@ async function main() {
   const descriptorBinding = metadata.validation.closureDescriptor.descriptorBinding;
   const productionHostRequirements = describeEshkolProductionHostImportRequirements();
   assert.equal(productionHostRequirements.schema, "eshkol.ulg.production-host-import-candidate.v0");
-  assert.equal(productionHostRequirements.status, "requirements-declared-not-implemented");
+  assert.equal(productionHostRequirements.status, "production-candidate-runtime-imports-implemented");
+  assert.equal(productionHostRequirements.runtimeScope, "production-candidate-host-imports");
+  assert.equal(productionHostRequirements.implementationStatus, "production-candidate-runtime-imports-present");
   assert.equal(productionHostRequirements.runtimeSmokeStubsAllowed, false);
   assert.deepEqual(productionHostRequirements.tensorMemoryImports, ["ulg_read_f64", "ulg_write_f64"]);
   assert.ok(productionHostRequirements.requiredNonStubImports.includes("arena_allocate_tensor_with_header"));
@@ -211,6 +213,40 @@ async function main() {
   assertApproxArray(offsetArgRun.residual, expectedSmoke.residual, "magnetar residual");
   assert.equal(offsetArgRun.callNames.filter((name) => name === "ulg_read_f64").length, 12);
   assert.equal(offsetArgRun.callNames.filter((name) => name === "ulg_write_f64").length, 9);
+
+  const productionCandidateHost = createEshkolHostImportObject({
+    traceCalls: true,
+    productionCandidateRuntimeImports: true,
+  });
+  assert.equal(productionCandidateHost.runtimeScope, "production-candidate-host-imports");
+  assert.equal(productionCandidateHost.implementationStatus, "production-candidate-runtime-imports-present");
+  const { instance: productionCandidateInstance } = await WebAssembly.instantiate(
+    magnetarWasm,
+    productionCandidateHost.importObject,
+  );
+  const productionCandidateBinding = createEshkolTensorMemoryBinding(
+    productionCandidateHost.memory,
+    linearMemoryBinding,
+  );
+  productionCandidateBinding.writeTensor("magnetar-state-vector", sample.inputTensors["magnetar-state-vector"]);
+  productionCandidateBinding.writeTensor("closure-control-vector", sample.inputTensors["closure-control-vector"]);
+  productionCandidateBinding.fillTensor("magnetar-closure-update", 0);
+  productionCandidateBinding.fillTensor("closure-residual", 0);
+  assert.equal(productionCandidateInstance.exports.main(131072, 131136), 0);
+  assert.equal(productionCandidateHost.getOutput(), "");
+  assertApproxArray(
+    productionCandidateBinding.readTensor("magnetar-closure-update"),
+    expectedSmoke.update,
+    "production candidate magnetar update",
+  );
+  assertApproxArray(
+    productionCandidateBinding.readTensor("closure-residual"),
+    expectedSmoke.residual,
+    "production candidate magnetar residual",
+  );
+  const productionCandidateCallNames = productionCandidateHost.calls.map((entry) => entry.name);
+  assert.equal(productionCandidateCallNames.filter((name) => name === "ulg_read_f64").length, 12);
+  assert.equal(productionCandidateCallNames.filter((name) => name === "ulg_write_f64").length, 9);
 
   console.log("PASS");
 }

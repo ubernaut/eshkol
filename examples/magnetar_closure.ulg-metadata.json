@@ -371,7 +371,7 @@
           "handlerReady": false,
           "runtimeExecution": false,
           "entryExport": "main",
-          "runtimeAbi": "wasm32-unknown-unknown:eshkol-host-imports-smoke-v0",
+          "runtimeAbi": "wasm32-unknown-unknown:eshkol-host-imports-production-candidate-v0",
           "tensorMemoryModel": "host-managed-linear-f64",
           "inputTensorIds": [
             "magnetar-state-vector",
@@ -390,14 +390,16 @@
             "source": "bundle.hostImports",
             "required": true,
             "factory": "createEshkolHostImportObject",
-            "runtimeScope": "deterministic-runtime-smoke-stubs",
-            "implementationStatus": "smoke-stubs-not-production",
+            "runtimeScope": "production-candidate-host-imports",
+            "implementationStatus": "production-candidate-runtime-imports-present",
             "productionCandidate": {
               "schema": "eshkol.ulg.production-host-import-candidate.v0",
-              "status": "requirements-declared-not-implemented",
+              "status": "production-candidate-runtime-imports-implemented",
               "factory": "createEshkolHostImportObject",
               "smokeRuntimeAbi": "wasm32-unknown-unknown:eshkol-host-imports-smoke-v0",
               "productionRuntimeAbi": "wasm32-unknown-unknown:eshkol-host-imports-production-candidate-v0",
+              "runtimeScope": "production-candidate-host-imports",
+              "implementationStatus": "production-candidate-runtime-imports-present",
               "runtimeSmokeStubsAllowed": false,
               "tensorMemoryImports": [
                 "ulg_read_f64",
@@ -436,7 +438,6 @@
               ],
               "blockedBy": [
                 "production-magnetar-handler-not-implemented",
-                "host-imports-are-deterministic-runtime-smoke-stubs-not-production",
                 "full-physics-validation-not-run"
               ]
             }
@@ -453,7 +454,7 @@
             "ready": false,
             "dispatchSchema": "peercompute.ulg.dispatch-service-handler-context.v0",
             "entryExport": "main",
-            "currentRuntimeAbi": "wasm32-unknown-unknown:eshkol-host-imports-smoke-v0",
+            "currentRuntimeAbi": "wasm32-unknown-unknown:eshkol-host-imports-production-candidate-v0",
             "requiredRuntimeAbi": "wasm32-unknown-unknown:eshkol-host-imports-production-candidate-v0",
             "moduleContentAddressing": "required",
             "moduleSha256Field": "artifact.execution.module.sha256",
@@ -479,7 +480,6 @@
             "scientificValidationRequired": true,
             "blockedBy": [
               "production-magnetar-handler-not-implemented",
-              "host-imports-are-deterministic-runtime-smoke-stubs-not-production",
               "full-physics-validation-not-run"
             ]
           },
@@ -488,7 +488,6 @@
           ],
           "blockers": [
             "production-magnetar-handler-not-implemented",
-            "host-imports-are-deterministic-runtime-smoke-stubs-not-production",
             "full-physics-validation-not-run"
           ],
           "derivativeStatus": "declared-not-computed",
@@ -500,7 +499,7 @@
           "schema": "eshkol.ulg.magnetar-closure-tensor-runtime-contract.v0",
           "contractId": "eshkol:magnetar-closure-tensor-runtime-contract:v0",
           "status": "declared-fixture-contract",
-          "runtimeAbi": "wasm32-unknown-unknown:eshkol-host-imports-smoke-v0",
+          "runtimeAbi": "wasm32-unknown-unknown:eshkol-host-imports-production-candidate-v0",
           "executionClaim": "deterministic-tensor-runtime-smoke-only",
           "entryExport": "main",
           "tensorMemoryModel": "host-managed-linear-f64",
@@ -713,7 +712,7 @@
             ],
             "scientificValidation": false
           },
-          "contractHash": "sha256:2289b8c8068f1a033cda20f09f30a33f2e41588b8ee2ccd1143100f2fe87dd64",
+          "contractHash": "sha256:7bc3955f9514d894def892e547d26288b305aceb0ae48fb732e2268b0d305985",
           "hashSource": "canonical-json-without-contractHash",
           "runtimeStatus": "deterministic-runtime-smoke-executed",
           "scientificValidation": false,
