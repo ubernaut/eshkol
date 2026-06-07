@@ -35,7 +35,11 @@ declared input offsets and writes declared output tensor bytes.
 9. Implement a production-candidate host-import mode for the ULG f64 tensor
    runtime surface so non-stub host imports can be distinguished from
    deterministic smoke stubs without claiming production handler readiness.
-10. Run focused Eshkol tests, `git diff --check`, then commit locally.
+10. Make top-level `(define-ulg-closure ...)` source contracts compile-safe for
+   AOT bundle export by filtering the metadata form into a temporary compile
+   source while preserving original source hashes and source-contract
+   provenance.
+11. Run focused Eshkol tests, `git diff --check`, then commit locally.
 
 ## Remaining Non-Goals
 

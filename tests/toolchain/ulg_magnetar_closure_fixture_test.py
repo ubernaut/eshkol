@@ -836,21 +836,35 @@ def validate_artifact(artifact: dict[str, object], source_path: Path) -> str | N
     return None
 
 
-def validate_define_ulg_closure_form_parser(repo_root: Path, temp_root: Path, metadata: Path) -> str | None:
+def validate_define_ulg_closure_form_parser(
+    repo_root: Path,
+    temp_root: Path,
+    metadata: Path,
+    eshkol_run: Path,
+) -> str | None:
     artifact_helper = load_artifact_helper(repo_root)
-    form_metadata = temp_root / "form_magnetar_closure.ulg-metadata.json"
+    bundle_helper = repo_root / "scripts" / "export_ulg_closure_bundle.py"
+    magnetar_source = repo_root / "examples" / "magnetar_closure.esk"
+    form_metadata = temp_root / "magnetar_closure.ulg-metadata.json"
     form_metadata.write_text(metadata.read_text(encoding="utf-8"), encoding="utf-8")
     form_source = temp_root / "form_magnetar_closure.esk"
+    magnetar_body = "\n".join(
+        line
+        for line in magnetar_source.read_text(encoding="utf-8").splitlines()
+        if "@define-ulg-closure" not in line
+    )
     form_source.write_text(
         """(define-ulg-closure
   (schema "eshkol.ulg.define-ulg-closure-source.v0")
   (closureKind "magnetar-closure-descriptor-fixture")
   (entryExport "main")
   (tensorRuntimeContract "eshkol:magnetar-closure-tensor-runtime-contract:v0")
-  (metadataPath "form_magnetar_closure.ulg-metadata.json")
+  (metadataPath "magnetar_closure.ulg-metadata.json")
   (scientificValidation #f)
   (fullPhysicsValidation #f))
-""",
+"""
+        + magnetar_body
+        + "\n",
         encoding="utf-8",
     )
     source_contracts = artifact_helper.parse_ulg_source_contracts(form_source)
@@ -865,12 +879,48 @@ def validate_define_ulg_closure_form_parser(repo_root: Path, temp_root: Path, me
         return "define-ulg-closure form parser lost entry export"
     if source_contract.get("tensorRuntimeContract") != "eshkol:magnetar-closure-tensor-runtime-contract:v0":
         return "define-ulg-closure form parser lost tensor runtime contract"
-    if source_contract.get("metadataPath") != "form_magnetar_closure.ulg-metadata.json":
+    if source_contract.get("metadataPath") != "magnetar_closure.ulg-metadata.json":
         return "define-ulg-closure form parser lost metadata path"
     if source_contract.get("scientificValidation") is not False:
         return "define-ulg-closure form parser overstated scientific validation"
     if source_contract.get("fullPhysicsValidation") is not False:
         return "define-ulg-closure form parser overstated full physics validation"
+
+    form_bundle_dir = temp_root / "form-bundle"
+    form_result = run(
+        [
+            sys.executable,
+            str(bundle_helper),
+            str(form_source),
+            "--eshkol-run",
+            str(eshkol_run),
+            "--output-dir",
+            str(form_bundle_dir),
+            "--name",
+            "magnetar-closure",
+            "--metadata-json",
+            str(form_metadata),
+            "--require-export",
+            "main",
+            "--created-at",
+            FIXED_CREATED_AT,
+        ]
+    )
+    if form_result.returncode != 0:
+        return "define-ulg-closure form bundle export failed\n" + form_result.stdout
+    form_artifact = read_json(form_bundle_dir / "magnetar-closure.ulg.json")
+    form_artifact_error = validate_artifact(form_artifact, form_source)
+    if form_artifact_error:
+        return form_artifact_error
+    compile_filter = form_artifact.get("provenance", {}).get("sourceContractCompileFilter", {})
+    if compile_filter.get("schema") != "eshkol.ulg.source-contract-compile-filter.v0":
+        return "define-ulg-closure form bundle did not record compile filter schema"
+    if compile_filter.get("strippedForm") != "define-ulg-closure":
+        return "define-ulg-closure form bundle compile filter stripped the wrong form"
+    if compile_filter.get("strippedTopLevelFormCount") != 1:
+        return "define-ulg-closure form bundle compile filter count is wrong"
+    if compile_filter.get("preservesSourceSha256") is not True:
+        return "define-ulg-closure form bundle compile filter did not preserve source hash semantics"
 
     overclaim_source = temp_root / "overclaim_magnetar_closure.esk"
     overclaim_source.write_text(
@@ -975,7 +1025,7 @@ def main(argv: list[str]) -> int:
         if "magnetar-closure.ulg.json" not in copy_files or "magnetar-closure.wasm" not in copy_files:
             return fail("magnetar bundle manifest copyFiles is incomplete")
 
-        form_parser_error = validate_define_ulg_closure_form_parser(repo_root, Path(tmp), metadata)
+        form_parser_error = validate_define_ulg_closure_form_parser(repo_root, Path(tmp), metadata, args.eshkol_run)
         if form_parser_error:
             return fail(form_parser_error)
 

@@ -17,6 +17,7 @@ import shlex
 import shutil
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 
@@ -1538,17 +1539,210 @@ def choose_entry_export(
     return None
 
 
-def compile_wasm(eshkol_run: Path, source_path: Path, wasm_path: Path) -> list[str]:
+def skip_contract_source_whitespace_and_comments(source_text: str, index: int) -> int:
+    while index < len(source_text):
+        char = source_text[index]
+        if char.isspace():
+            index += 1
+            continue
+        if char == ";":
+            while index < len(source_text) and source_text[index] != "\n":
+                index += 1
+            continue
+        if source_text.startswith("#|", index):
+            depth = 1
+            index += 2
+            while index < len(source_text) and depth > 0:
+                if source_text.startswith("#|", index):
+                    depth += 1
+                    index += 2
+                    continue
+                if source_text.startswith("|#", index):
+                    depth -= 1
+                    index += 2
+                    continue
+                index += 1
+            if depth > 0:
+                raise SourceContractFormError(f"{SOURCE_CONTRACT_FORM} block comment is unterminated")
+            continue
+        return index
+    return index
+
+
+def source_contract_form_head_at(source_text: str, open_paren_index: int) -> bool:
+    index = skip_contract_source_whitespace_and_comments(source_text, open_paren_index + 1)
+    end = index
+    while end < len(source_text):
+        char = source_text[end]
+        if char.isspace() or char in "();":
+            break
+        end += 1
+    return source_text[index:end] == SOURCE_CONTRACT_FORM
+
+
+def find_source_contract_list_end(source_text: str, open_paren_index: int) -> int:
+    depth = 0
+    index = open_paren_index
+    while index < len(source_text):
+        char = source_text[index]
+        if source_text.startswith("#|", index):
+            comment_depth = 1
+            index += 2
+            while index < len(source_text) and comment_depth > 0:
+                if source_text.startswith("#|", index):
+                    comment_depth += 1
+                    index += 2
+                    continue
+                if source_text.startswith("|#", index):
+                    comment_depth -= 1
+                    index += 2
+                    continue
+                index += 1
+            if comment_depth > 0:
+                raise SourceContractFormError(f"{SOURCE_CONTRACT_FORM} block comment is unterminated")
+            continue
+        if char == ";":
+            while index < len(source_text) and source_text[index] != "\n":
+                index += 1
+            continue
+        if char == '"':
+            index += 1
+            while index < len(source_text):
+                if source_text[index] == "\\" and index + 1 < len(source_text):
+                    index += 2
+                    continue
+                if source_text[index] == '"':
+                    index += 1
+                    break
+                index += 1
+            else:
+                raise SourceContractFormError(f"{SOURCE_CONTRACT_FORM} string is unterminated")
+            continue
+        if char == "(":
+            depth += 1
+        elif char == ")":
+            depth -= 1
+            if depth == 0:
+                return index + 1
+            if depth < 0:
+                raise SourceContractFormError(f"{SOURCE_CONTRACT_FORM} form has an extra ')'")
+        index += 1
+    raise SourceContractFormError(f"{SOURCE_CONTRACT_FORM} form is missing ')'")
+
+
+def strip_source_contract_forms_for_compile(source_text: str) -> tuple[str, int]:
+    ranges: list[tuple[int, int]] = []
+    index = 0
+    depth = 0
+    while index < len(source_text):
+        char = source_text[index]
+        if source_text.startswith("#|", index):
+            comment_depth = 1
+            index += 2
+            while index < len(source_text) and comment_depth > 0:
+                if source_text.startswith("#|", index):
+                    comment_depth += 1
+                    index += 2
+                    continue
+                if source_text.startswith("|#", index):
+                    comment_depth -= 1
+                    index += 2
+                    continue
+                index += 1
+            if comment_depth > 0:
+                raise SourceContractFormError(f"{SOURCE_CONTRACT_FORM} block comment is unterminated")
+            continue
+        if char == ";":
+            while index < len(source_text) and source_text[index] != "\n":
+                index += 1
+            continue
+        if char == '"':
+            index += 1
+            while index < len(source_text):
+                if source_text[index] == "\\" and index + 1 < len(source_text):
+                    index += 2
+                    continue
+                if source_text[index] == '"':
+                    index += 1
+                    break
+                index += 1
+            else:
+                raise SourceContractFormError(f"{SOURCE_CONTRACT_FORM} string is unterminated")
+            continue
+        if char == "(":
+            if depth == 0 and source_contract_form_head_at(source_text, index):
+                end = find_source_contract_list_end(source_text, index)
+                ranges.append((index, end))
+                index = end
+                continue
+            depth += 1
+        elif char == ")":
+            depth = max(0, depth - 1)
+        index += 1
+
+    if not ranges:
+        return source_text, 0
+
+    parts: list[str] = []
+    cursor = 0
+    for start, end in ranges:
+        parts.append(source_text[cursor:start])
+        removed = source_text[start:end]
+        newline_count = removed.count("\n")
+        parts.append(";; define-ulg-closure metadata stripped for AOT compile")
+        if newline_count:
+            parts.append("\n" * newline_count)
+        else:
+            parts.append("\n")
+        cursor = end
+    parts.append(source_text[cursor:])
+    return "".join(parts), len(ranges)
+
+
+def compile_wasm(eshkol_run: Path, source_path: Path, wasm_path: Path) -> tuple[list[str], dict[str, object] | None]:
     wasm_path.parent.mkdir(parents=True, exist_ok=True)
+    source_text = source_path.read_text(encoding="utf-8")
+    compile_source_path = source_path
+    filtered_source_path: Path | None = None
+    filtered_source, stripped_count = strip_source_contract_forms_for_compile(source_text)
+    compile_filter = None
+    if stripped_count:
+        with tempfile.NamedTemporaryFile(
+            "w",
+            encoding="utf-8",
+            suffix=f".{source_path.stem}.ulg-compile.esk",
+            delete=False,
+        ) as handle:
+            handle.write(filtered_source)
+            filtered_source_path = Path(handle.name)
+        compile_source_path = filtered_source_path
+        compile_filter = {
+            "schema": "eshkol.ulg.source-contract-compile-filter.v0",
+            "strippedForm": SOURCE_CONTRACT_FORM,
+            "strippedTopLevelFormCount": stripped_count,
+            "compileInput": "temporary-filtered-source",
+            "preservesSourceSha256": True,
+        }
     command = [
+        str(eshkol_run),
+        "--wasm",
+        str(compile_source_path),
+        "-o",
+        str(wasm_path),
+    ]
+    try:
+        subprocess.run(command, check=True)
+    finally:
+        if filtered_source_path is not None:
+            filtered_source_path.unlink(missing_ok=True)
+    recorded_command = [
         str(eshkol_run),
         "--wasm",
         str(source_path),
         "-o",
         str(wasm_path),
     ]
-    subprocess.run(command, check=True)
-    return command
+    return recorded_command, compile_filter
 
 
 def build_artifact(
@@ -1561,6 +1755,7 @@ def build_artifact(
     source_service: str,
     required_exports: list[str],
     compile_command: list[str] | None,
+    compile_filter: dict[str, object] | None,
     inputs: list[object] | None,
     outputs: list[object] | None,
     validity: dict[str, object] | None,
@@ -1655,6 +1850,7 @@ def build_artifact(
             "codeVersion": TOOL_VERSION,
             "createdAt": created_at,
             "compileCommand": compile_command,
+            "sourceContractCompileFilter": compile_filter,
             "sourceContracts": source_contracts,
             "notes": [
                 "Generated from Eshkol AOT WASM output.",
@@ -1753,6 +1949,7 @@ def main(argv: list[str]) -> int:
     cli_derivatives = load_optional_json_argument(args.derivatives_json, list, "--derivatives-json")
 
     compile_command = None
+    compile_filter = None
     if args.no_compile or input_path.suffix == ".wasm":
         source_path = None
         wasm_path = input_path
@@ -1762,7 +1959,7 @@ def main(argv: list[str]) -> int:
         eshkol_run = args.eshkol_run or find_default_eshkol_run(repo_root)
         if eshkol_run is None:
             raise RuntimeError("eshkol-run was not found; pass --eshkol-run")
-        compile_command = compile_wasm(eshkol_run, source_path, wasm_path)
+        compile_command, compile_filter = compile_wasm(eshkol_run, source_path, wasm_path)
 
     if not wasm_path.exists():
         raise RuntimeError(f"WASM module not found: {wasm_path}")
@@ -1776,6 +1973,7 @@ def main(argv: list[str]) -> int:
         source_service=args.source_service,
         required_exports=args.require_export,
         compile_command=compile_command,
+        compile_filter=compile_filter,
         inputs=cli_inputs if cli_inputs is not None else metadata_inputs,
         outputs=cli_outputs if cli_outputs is not None else metadata_outputs,
         validity=cli_validity if cli_validity is not None else metadata_validity,
