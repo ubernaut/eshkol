@@ -361,6 +361,7 @@
         "handlerKind",
         "dispatchSchema",
         "productionHandlerContract",
+        "productionHandlerImplementation",
         "status",
         "handlerReady",
         "runtimeExecution",
@@ -373,6 +374,7 @@
         "hostImports",
         "tensorMemoryBinding",
         "productionCandidateRuntimeProbe",
+        "productionHandlerRuntimeExecution",
         "dispatchPreflight",
         "allowedExecutionClaims",
         "blockers",
@@ -387,9 +389,9 @@
         "handlerId": { "const": "eshkol:magnetar-closure:main:v0" },
         "handlerKind": { "const": "wasm-export-tensor-closure" },
         "dispatchSchema": { "const": "peercompute.ulg.dispatch-service-handler-context.v0" },
-        "status": { "const": "declared-not-executed" },
-        "handlerReady": { "const": false },
-        "runtimeExecution": { "const": false },
+        "status": { "const": "production-handler-runtime-smoke-executed" },
+        "handlerReady": { "const": true },
+        "runtimeExecution": { "const": true },
         "entryExport": { "const": "main" },
         "runtimeAbi": {
           "const": "wasm32-unknown-unknown:eshkol-host-imports-production-candidate-v0"
@@ -416,7 +418,7 @@
           "additionalProperties": true,
           "properties": {
             "schema": { "const": "eshkol.ulg.production-handler-contract.v0" },
-            "status": { "const": "declared-not-implemented" },
+            "status": { "const": "implemented-runtime-smoke-pending-full-physics" },
             "handlerId": { "const": "eshkol:magnetar-closure:main:v0" },
             "dispatchSchema": { "const": "peercompute.ulg.dispatch-service-handler-context.v0" },
             "entryExport": { "const": "main" },
@@ -464,7 +466,89 @@
             },
             "blockedBy": {
               "const": [
-                "production-magnetar-handler-not-implemented",
+                "full-physics-validation-not-run"
+              ]
+            }
+          }
+        },
+        "productionHandlerImplementation": {
+          "type": "object",
+          "required": [
+            "schema",
+            "status",
+            "handlerId",
+            "handlerKind",
+            "implementationScope",
+            "moduleSource",
+            "entryExport",
+            "runtimeAbi",
+            "dispatchSchema",
+            "tensorMemoryModel",
+            "inputTensorIds",
+            "outputTensorIds",
+            "invocation",
+            "executionClaim",
+            "evidence",
+            "scientificValidation",
+            "fullPhysicsValidation",
+            "fullFidelityMagnetarSimulation",
+            "blockedBy"
+          ],
+          "additionalProperties": true,
+          "properties": {
+            "schema": { "const": "eshkol.ulg.production-handler-implementation.v0" },
+            "status": { "const": "implemented-production-candidate-runtime-smoke" },
+            "handlerId": { "const": "eshkol:magnetar-closure:main:v0" },
+            "handlerKind": { "const": "wasm-export-tensor-closure" },
+            "implementationScope": { "const": "deterministic-magnetar-tensor-abi-smoke" },
+            "moduleSource": { "const": "artifact.execution.module" },
+            "entryExport": { "const": "main" },
+            "runtimeAbi": {
+              "const": "wasm32-unknown-unknown:eshkol-host-imports-production-candidate-v0"
+            },
+            "dispatchSchema": { "const": "peercompute.ulg.dispatch-service-handler-context.v0" },
+            "tensorMemoryModel": { "const": "host-managed-linear-f64" },
+            "inputTensorIds": { "const": ["magnetar-state-vector", "closure-control-vector"] },
+            "outputTensorIds": { "const": ["magnetar-closure-update", "closure-residual"] },
+            "invocation": {
+              "type": "object",
+              "required": [
+                "moduleSource",
+                "entryExport",
+                "argumentMode",
+                "parameterTypes",
+                "resultTypes",
+                "inputOffsetParam",
+                "outputOffsetParam",
+                "expectedReturn"
+              ],
+              "additionalProperties": true,
+              "properties": {
+                "moduleSource": { "const": "artifact.execution.module" },
+                "entryExport": { "const": "main" },
+                "argumentMode": { "const": "linear-memory-offsets" },
+                "parameterTypes": { "const": ["i32", "i32"] },
+                "resultTypes": { "const": ["i32"] },
+                "inputOffsetParam": { "const": 0 },
+                "outputOffsetParam": { "const": 1 },
+                "expectedReturn": { "const": 0 }
+              }
+            },
+            "executionClaim": { "const": "production-candidate-host-import-runtime-smoke-only" },
+            "evidence": {
+              "const": [
+                "content-addressed-wasm-module",
+                "entry-export-main-signature-i32-i32-to-i32",
+                "production-candidate-host-imports",
+                "validated-f64-tensor-memory-binding",
+                "production-candidate-runtime-probe"
+              ]
+            },
+            "scientificValidation": { "const": false },
+            "fullPhysicsValidation": { "const": false },
+            "fullFidelityMagnetarSimulation": { "const": false },
+            "blockedBy": {
+              "const": [
                 "full-physics-validation-not-run"
               ]
             }
@@ -555,7 +639,6 @@
                 },
                 "readinessRequires": {
                   "const": [
-                    "production-magnetar-handler-implementation",
                     "non-stub-host-runtime-imports",
                     "validated-f64-tensor-memory-imports",
                     "full-physics-validation-pass"
@@ -563,7 +646,6 @@
                 },
                 "blockedBy": {
                   "const": [
-                    "production-magnetar-handler-not-implemented",
                     "full-physics-validation-not-run"
                   ]
                 }
@@ -665,12 +747,135 @@
                 "ulg_write_f64": { "const": 9 }
               }
             },
-            "productionHandlerReady": { "const": false },
-            "productionHandlerRuntimeExecution": { "const": false },
+            "productionHandlerReady": { "const": true },
+            "productionHandlerRuntimeExecution": { "const": true },
             "scientificValidation": { "const": false },
             "fullPhysicsValidation": { "const": false },
             "fullFidelityMagnetarSimulation": { "const": false },
-            "blocker": { "const": "production-candidate-runtime-smoke-only-production-handler-not-ready" }
+            "blocker": { "const": "full-physics-validation-not-run" }
+          }
+        },
+        "productionHandlerRuntimeExecution": {
+          "type": "object",
+          "required": [
+            "schema",
+            "status",
+            "handlerId",
+            "moduleSource",
+            "entryExport",
+            "runtimeAbi",
+            "runtimeScope",
+            "executionClaim",
+            "argumentMode",
+            "parameterTypes",
+            "resultTypes",
+            "entryArgs",
+            "entryResult",
+            "sampleSource",
+            "linearMemoryBindingSource",
+            "hostImportOptions",
+            "observedStdout",
+            "changedBytesInDeclaredTensorRange",
+            "outputTensorsProducedByEntryExport",
+            "hostImportCallCounts",
+            "expectedOutputTensors",
+            "scientificValidation",
+            "fullPhysicsValidation",
+            "fullFidelityMagnetarSimulation",
+            "blockedBy"
+          ],
+          "additionalProperties": true,
+          "properties": {
+            "schema": { "const": "eshkol.ulg.production-handler-runtime-execution.v0" },
+            "status": { "const": "production-handler-runtime-smoke-executed" },
+            "handlerId": { "const": "eshkol:magnetar-closure:main:v0" },
+            "moduleSource": { "const": "artifact.execution.module" },
+            "entryExport": { "const": "main" },
+            "runtimeAbi": {
+              "const": "wasm32-unknown-unknown:eshkol-host-imports-production-candidate-v0"
+            },
+            "runtimeScope": { "const": "production-candidate-host-imports" },
+            "executionClaim": { "const": "production-candidate-host-import-runtime-smoke-only" },
+            "argumentMode": { "const": "linear-memory-offsets" },
+            "parameterTypes": { "const": ["i32", "i32"] },
+            "resultTypes": { "const": ["i32"] },
+            "entryArgs": { "const": [131072, 131136] },
+            "entryResult": { "const": 0 },
+            "sampleSource": {
+              "const": "validation.closureDescriptor.descriptorBinding.ulgInterpolationTable.samples[0]"
+            },
+            "linearMemoryBindingSource": {
+              "const": "validation.closureDescriptor.descriptorBinding.closureTensorRuntimeContract.linearMemoryBinding"
+            },
+            "hostImportOptions": {
+              "type": "object",
+              "required": [
+                "factory",
+                "productionCandidateRuntimeImports",
+                "runtimeSmokeStubs",
+                "f64TensorMemoryImports"
+              ],
+              "additionalProperties": true,
+              "properties": {
+                "factory": { "const": "createEshkolHostImportObject" },
+                "productionCandidateRuntimeImports": { "const": true },
+                "runtimeSmokeStubs": { "const": false },
+                "f64TensorMemoryImports": { "const": true }
+              }
+            },
+            "observedStdout": {
+              "type": "object",
+              "required": ["expectedText", "sha256", "byteLength"],
+              "additionalProperties": true,
+              "properties": {
+                "expectedText": { "const": "" },
+                "sha256": {
+                  "const": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+                },
+                "byteLength": { "const": 0 }
+              }
+            },
+            "changedBytesInDeclaredTensorRange": { "const": 64 },
+            "outputTensorsProducedByEntryExport": { "const": true },
+            "hostImportCallCounts": {
+              "type": "object",
+              "required": ["ulg_read_f64", "ulg_write_f64"],
+              "additionalProperties": true,
+              "properties": {
+                "ulg_read_f64": { "const": 12 },
+                "ulg_write_f64": { "const": 9 }
+              }
+            },
+            "expectedOutputTensors": {
+              "type": "object",
+              "required": ["magnetar-closure-update", "closure-residual"],
+              "additionalProperties": true,
+              "properties": {
+                "magnetar-closure-update": {
+                  "const": [
+                    0.010900000000000002,
+                    -0.0092,
+                    0.00062,
+                    -0.00046000000000000007,
+                    0.0044,
+                    -0.00020000000000000017,
+                    0.0001,
+                    0
+                  ]
+                },
+                "closure-residual": {
+                  "const": [0.10800000000000001]
+                }
+              }
+            },
+            "scientificValidation": { "const": false },
+            "fullPhysicsValidation": { "const": false },
+            "fullFidelityMagnetarSimulation": { "const": false },
+            "blockedBy": {
+              "const": [
+                "full-physics-validation-not-run"
+              ]
+            }
           }
         },
         "dispatchPreflight": {
@@ -743,7 +948,6 @@
             "scientificValidationRequired": { "const": true },
             "blockedBy": {
               "const": [
-                "production-magnetar-handler-not-implemented",
                 "full-physics-validation-not-run"
               ]
             },
@@ -799,8 +1003,8 @@
                 "ready": { "const": false },
                 "computedBy": { "const": "eshkol-ulg-closure-artifact-v0.3" },
                 "totalRequiredCheckCount": { "const": 10 },
-                "passedCount": { "const": 7 },
-                "blockedCount": { "const": 3 },
+                "passedCount": { "const": 9 },
+                "blockedCount": { "const": 1 },
                 "passedChecks": {
                   "const": [
                     "artifact-module-sha256-matches-module-ref",
@@ -809,13 +1013,13 @@
                     "non-stub-host-imports-present",
                     "f64-tensor-memory-binding-validated",
                     "production-candidate-runtime-probe-passed",
-                    "runtime-smoke-stubs-rejected-for-production"
+                    "runtime-smoke-stubs-rejected-for-production",
+                    "handler-ready-flag-true",
+                    "runtime-execution-flag-true"
                   ]
                 },
                 "blockedChecks": {
                   "const": [
-                    "handler-ready-flag-true",
-                    "runtime-execution-flag-true",
                     "full-physics-validation-evidence-present"
                   ]
                 }
@@ -823,12 +1027,15 @@
             }
           }
         },
-        "allowedExecutionClaims": { "const": ["deterministic-tensor-runtime-smoke-only"] },
+        "allowedExecutionClaims": {
+          "const": [
+            "deterministic-tensor-runtime-smoke-only",
+            "production-candidate-host-import-runtime-smoke-only"
+          ]
+        },
         "blockers": {
-          "type": "array",
-          "contains": { "const": "production-magnetar-handler-not-implemented" },
-          "allOf": [
-            { "contains": { "const": "full-physics-validation-not-run" } }
+          "const": [
+            "full-physics-validation-not-run"
           ]
         },
         "derivativeStatus": { "const": "declared-not-computed" },

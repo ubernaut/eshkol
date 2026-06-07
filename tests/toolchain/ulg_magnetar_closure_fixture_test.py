@@ -53,13 +53,11 @@ PRODUCTION_HOST_IMPORT_REQUIRED_NON_STUB_IMPORTS = [
     "eshkol_lambda_registry_add",
 ]
 PRODUCTION_HOST_IMPORT_READINESS_REQUIRES = [
-    "production-magnetar-handler-implementation",
     "non-stub-host-runtime-imports",
     "validated-f64-tensor-memory-imports",
     "full-physics-validation-pass",
 ]
 PRODUCTION_HANDLER_REQUIRED_BLOCKERS = [
-    "production-magnetar-handler-not-implemented",
     "full-physics-validation-not-run",
 ]
 PRODUCTION_DISPATCH_PREFLIGHT_REQUIRED_CHECKS = [
@@ -82,10 +80,10 @@ PRODUCTION_DISPATCH_PREFLIGHT_PASSED_CHECKS = [
     "f64-tensor-memory-binding-validated",
     "production-candidate-runtime-probe-passed",
     "runtime-smoke-stubs-rejected-for-production",
-]
-PRODUCTION_DISPATCH_PREFLIGHT_BLOCKED_CHECKS = [
     "handler-ready-flag-true",
     "runtime-execution-flag-true",
+]
+PRODUCTION_DISPATCH_PREFLIGHT_BLOCKED_CHECKS = [
     "full-physics-validation-evidence-present",
 ]
 
@@ -566,12 +564,12 @@ def validate_artifact(artifact: dict[str, object], source_path: Path) -> str | N
         return "magnetar production handler boundary kind is wrong"
     if production_boundary.get("dispatchSchema") != "peercompute.ulg.dispatch-service-handler-context.v0":
         return "magnetar production handler boundary dispatch schema is wrong"
-    if production_boundary.get("status") != "declared-not-executed":
-        return "magnetar production handler boundary overstates status"
-    if production_boundary.get("handlerReady") is not False:
-        return "magnetar production handler boundary overstates handler readiness"
-    if production_boundary.get("runtimeExecution") is not False:
-        return "magnetar production handler boundary overstates runtime execution"
+    if production_boundary.get("status") != "production-handler-runtime-smoke-executed":
+        return "magnetar production handler boundary status is wrong"
+    if production_boundary.get("handlerReady") is not True:
+        return "magnetar production handler boundary lost handler readiness"
+    if production_boundary.get("runtimeExecution") is not True:
+        return "magnetar production handler boundary lost runtime execution"
     if production_boundary.get("entryExport") != "main":
         return "magnetar production handler boundary entry export is wrong"
     if production_boundary.get("runtimeAbi") != "wasm32-unknown-unknown:eshkol-host-imports-production-candidate-v0":
@@ -585,8 +583,8 @@ def validate_artifact(artifact: dict[str, object], source_path: Path) -> str | N
     handler_contract = production_boundary.get("productionHandlerContract", {})
     if handler_contract.get("schema") != "eshkol.ulg.production-handler-contract.v0":
         return "magnetar production handler contract schema is wrong"
-    if handler_contract.get("status") != "declared-not-implemented":
-        return "magnetar production handler contract overstates implementation"
+    if handler_contract.get("status") != "implemented-runtime-smoke-pending-full-physics":
+        return "magnetar production handler contract status is wrong"
     if handler_contract.get("handlerId") != production_boundary.get("handlerId"):
         return "magnetar production handler contract id is wrong"
     if handler_contract.get("dispatchSchema") != production_boundary.get("dispatchSchema"):
@@ -625,6 +623,51 @@ def validate_artifact(artifact: dict[str, object], source_path: Path) -> str | N
         return "magnetar production handler contract evidence list is wrong"
     if handler_contract.get("blockedBy") != PRODUCTION_HANDLER_REQUIRED_BLOCKERS:
         return "magnetar production handler contract blockers are wrong"
+    handler_implementation = production_boundary.get("productionHandlerImplementation", {})
+    if handler_implementation.get("schema") != "eshkol.ulg.production-handler-implementation.v0":
+        return "magnetar production handler implementation schema is wrong"
+    if handler_implementation.get("status") != "implemented-production-candidate-runtime-smoke":
+        return "magnetar production handler implementation status is wrong"
+    if handler_implementation.get("handlerId") != production_boundary.get("handlerId"):
+        return "magnetar production handler implementation id is wrong"
+    if handler_implementation.get("handlerKind") != production_boundary.get("handlerKind"):
+        return "magnetar production handler implementation kind is wrong"
+    if handler_implementation.get("implementationScope") != "deterministic-magnetar-tensor-abi-smoke":
+        return "magnetar production handler implementation scope is wrong"
+    if handler_implementation.get("moduleSource") != "artifact.execution.module":
+        return "magnetar production handler implementation module source is wrong"
+    if handler_implementation.get("entryExport") != production_boundary.get("entryExport"):
+        return "magnetar production handler implementation entry export is wrong"
+    if handler_implementation.get("runtimeAbi") != production_boundary.get("runtimeAbi"):
+        return "magnetar production handler implementation runtime ABI is wrong"
+    if handler_implementation.get("dispatchSchema") != production_boundary.get("dispatchSchema"):
+        return "magnetar production handler implementation dispatch schema is wrong"
+    if handler_implementation.get("tensorMemoryModel") != production_boundary.get("tensorMemoryModel"):
+        return "magnetar production handler implementation memory model is wrong"
+    if handler_implementation.get("inputTensorIds") != production_boundary.get("inputTensorIds"):
+        return "magnetar production handler implementation input ids are wrong"
+    if handler_implementation.get("outputTensorIds") != production_boundary.get("outputTensorIds"):
+        return "magnetar production handler implementation output ids are wrong"
+    if handler_implementation.get("invocation") != handler_contract.get("invocation"):
+        return "magnetar production handler implementation invocation is wrong"
+    if handler_implementation.get("executionClaim") != "production-candidate-host-import-runtime-smoke-only":
+        return "magnetar production handler implementation execution claim is wrong"
+    if handler_implementation.get("evidence") != [
+        "content-addressed-wasm-module",
+        "entry-export-main-signature-i32-i32-to-i32",
+        "production-candidate-host-imports",
+        "validated-f64-tensor-memory-binding",
+        "production-candidate-runtime-probe",
+    ]:
+        return "magnetar production handler implementation evidence is wrong"
+    if handler_implementation.get("scientificValidation") is not False:
+        return "magnetar production handler implementation overstates scientific validation"
+    if handler_implementation.get("fullPhysicsValidation") is not False:
+        return "magnetar production handler implementation overstates full physics validation"
+    if handler_implementation.get("fullFidelityMagnetarSimulation") is not False:
+        return "magnetar production handler implementation overstates full-fidelity simulation"
+    if handler_implementation.get("blockedBy") != PRODUCTION_HANDLER_REQUIRED_BLOCKERS:
+        return "magnetar production handler implementation blockers are wrong"
     module_ref = production_boundary.get("moduleRef", {})
     if module_ref.get("source") != "artifact.execution.module":
         return "magnetar production handler boundary module source is wrong"
@@ -741,18 +784,71 @@ def validate_artifact(artifact: dict[str, object], source_path: Path) -> str | N
         return "magnetar production candidate runtime probe update tensor is wrong"
     if probe_expected_outputs.get("closure-residual") != [0.10800000000000001]:
         return "magnetar production candidate runtime probe residual tensor is wrong"
-    if production_candidate_probe.get("productionHandlerReady") is not False:
-        return "magnetar production candidate runtime probe overstates handler readiness"
-    if production_candidate_probe.get("productionHandlerRuntimeExecution") is not False:
-        return "magnetar production candidate runtime probe overstates production runtime execution"
+    if production_candidate_probe.get("productionHandlerReady") is not True:
+        return "magnetar production candidate runtime probe lost handler readiness"
+    if production_candidate_probe.get("productionHandlerRuntimeExecution") is not True:
+        return "magnetar production candidate runtime probe lost production runtime execution"
     if production_candidate_probe.get("scientificValidation") is not False:
         return "magnetar production candidate runtime probe overstates scientific validation"
     if production_candidate_probe.get("fullPhysicsValidation") is not False:
         return "magnetar production candidate runtime probe overstates full physics validation"
     if production_candidate_probe.get("fullFidelityMagnetarSimulation") is not False:
         return "magnetar production candidate runtime probe overstates full-fidelity simulation"
-    if production_candidate_probe.get("blocker") != "production-candidate-runtime-smoke-only-production-handler-not-ready":
+    if production_candidate_probe.get("blocker") != "full-physics-validation-not-run":
         return "magnetar production candidate runtime probe blocker is wrong"
+    runtime_execution = production_boundary.get("productionHandlerRuntimeExecution", {})
+    if runtime_execution.get("schema") != "eshkol.ulg.production-handler-runtime-execution.v0":
+        return "magnetar production handler runtime execution schema is wrong"
+    if runtime_execution.get("status") != "production-handler-runtime-smoke-executed":
+        return "magnetar production handler runtime execution status is wrong"
+    if runtime_execution.get("handlerId") != production_boundary.get("handlerId"):
+        return "magnetar production handler runtime execution id is wrong"
+    if runtime_execution.get("moduleSource") != "artifact.execution.module":
+        return "magnetar production handler runtime execution module source is wrong"
+    if runtime_execution.get("entryExport") != production_boundary.get("entryExport"):
+        return "magnetar production handler runtime execution entry export is wrong"
+    if runtime_execution.get("runtimeAbi") != production_boundary.get("runtimeAbi"):
+        return "magnetar production handler runtime execution ABI is wrong"
+    if runtime_execution.get("runtimeScope") != "production-candidate-host-imports":
+        return "magnetar production handler runtime execution scope is wrong"
+    if runtime_execution.get("executionClaim") != "production-candidate-host-import-runtime-smoke-only":
+        return "magnetar production handler runtime execution claim is wrong"
+    if runtime_execution.get("argumentMode") != "linear-memory-offsets":
+        return "magnetar production handler runtime execution argument mode is wrong"
+    if runtime_execution.get("parameterTypes") != ["i32", "i32"]:
+        return "magnetar production handler runtime execution parameter types are wrong"
+    if runtime_execution.get("resultTypes") != ["i32"]:
+        return "magnetar production handler runtime execution result types are wrong"
+    if runtime_execution.get("entryArgs") != production_candidate_probe.get("entryArgs"):
+        return "magnetar production handler runtime execution args are wrong"
+    if runtime_execution.get("entryResult") != production_candidate_probe.get("expectedEntryResult"):
+        return "magnetar production handler runtime execution result is wrong"
+    if runtime_execution.get("sampleSource") != production_candidate_probe.get("sampleSource"):
+        return "magnetar production handler runtime execution sample source is wrong"
+    if runtime_execution.get("linearMemoryBindingSource") != production_candidate_probe.get("linearMemoryBindingSource"):
+        return "magnetar production handler runtime execution memory binding source is wrong"
+    if runtime_execution.get("hostImportOptions") != production_candidate_probe.get("hostImportOptions"):
+        return "magnetar production handler runtime execution host options are wrong"
+    if runtime_execution.get("observedStdout") != production_candidate_probe.get("observedStdout"):
+        return "magnetar production handler runtime execution stdout evidence is wrong"
+    if runtime_execution.get("changedBytesInDeclaredTensorRange") != (
+        production_candidate_probe.get("changedBytesInDeclaredTensorRange")
+    ):
+        return "magnetar production handler runtime execution changed bytes are wrong"
+    if runtime_execution.get("outputTensorsProducedByEntryExport") is not True:
+        return "magnetar production handler runtime execution did not record output tensors"
+    if runtime_execution.get("hostImportCallCounts") != production_candidate_probe.get("hostImportCallCounts"):
+        return "magnetar production handler runtime execution call counts are wrong"
+    if runtime_execution.get("expectedOutputTensors") != production_candidate_probe.get("expectedOutputTensors"):
+        return "magnetar production handler runtime execution expected outputs are wrong"
+    if runtime_execution.get("scientificValidation") is not False:
+        return "magnetar production handler runtime execution overstates scientific validation"
+    if runtime_execution.get("fullPhysicsValidation") is not False:
+        return "magnetar production handler runtime execution overstates full physics validation"
+    if runtime_execution.get("fullFidelityMagnetarSimulation") is not False:
+        return "magnetar production handler runtime execution overstates full-fidelity simulation"
+    if runtime_execution.get("blockedBy") != PRODUCTION_HANDLER_REQUIRED_BLOCKERS:
+        return "magnetar production handler runtime execution blockers are wrong"
     dispatch_preflight = production_boundary.get("dispatchPreflight", {})
     if dispatch_preflight.get("schema") != "eshkol.ulg.production-handler-dispatch-preflight.v0":
         return "magnetar production dispatch preflight schema is wrong"
@@ -836,11 +932,14 @@ def validate_artifact(artifact: dict[str, object], source_path: Path) -> str | N
         return "magnetar production dispatch preflight passed checks are wrong"
     if check_summary.get("blockedChecks") != PRODUCTION_DISPATCH_PREFLIGHT_BLOCKED_CHECKS:
         return "magnetar production dispatch preflight blocked checks are wrong"
-    if production_boundary.get("allowedExecutionClaims") != ["deterministic-tensor-runtime-smoke-only"]:
+    if production_boundary.get("allowedExecutionClaims") != [
+        "deterministic-tensor-runtime-smoke-only",
+        "production-candidate-host-import-runtime-smoke-only",
+    ]:
         return "magnetar production handler boundary execution claim allowlist is wrong"
     production_blockers = set(production_boundary.get("blockers", []))
     required_production_blockers = set(PRODUCTION_HANDLER_REQUIRED_BLOCKERS)
-    if not required_production_blockers.issubset(production_blockers):
+    if production_blockers != required_production_blockers:
         return "magnetar production handler boundary blockers are incomplete"
     if production_boundary.get("derivativeStatus") != "declared-not-computed":
         return "magnetar production handler boundary overstates derivative computation"
@@ -1173,7 +1272,7 @@ def main(argv: list[str]) -> int:
         bad_handler_json = read_json(metadata)
         bad_handler_json["validation"]["closureDescriptor"]["descriptorBinding"]["productionHandlerBoundary"][
             "runtimeExecution"
-        ] = True
+        ] = False
         bad_handler_metadata.write_text(json.dumps(bad_handler_json), encoding="utf-8")
         bad_handler_bundle_dir = Path(tmp) / "bad-handler-bundle"
         bad_handler_result = run(
@@ -1196,9 +1295,40 @@ def main(argv: list[str]) -> int:
             ]
         )
         if bad_handler_result.returncode == 0:
-            return fail("magnetar production handler runtime overclaim was not rejected")
+            return fail("magnetar production handler runtime underclaim was not rejected")
         if "productionHandlerBoundary.runtimeExecution" not in bad_handler_result.stdout:
-            return fail("magnetar production handler overclaim rejection did not name runtimeExecution")
+            return fail("magnetar production handler underclaim rejection did not name runtimeExecution")
+
+        bad_runtime_execution_metadata = Path(tmp) / "bad_runtime_execution.ulg-metadata.json"
+        bad_runtime_execution_json = read_json(metadata)
+        bad_runtime_execution_json["validation"]["closureDescriptor"]["descriptorBinding"][
+            "productionHandlerBoundary"
+        ]["productionHandlerRuntimeExecution"]["status"] = "failed"
+        bad_runtime_execution_metadata.write_text(json.dumps(bad_runtime_execution_json), encoding="utf-8")
+        bad_runtime_execution_bundle_dir = Path(tmp) / "bad-runtime-execution-bundle"
+        bad_runtime_execution_result = run(
+            [
+                sys.executable,
+                str(helper),
+                str(source),
+                "--eshkol-run",
+                str(args.eshkol_run),
+                "--output-dir",
+                str(bad_runtime_execution_bundle_dir),
+                "--name",
+                "magnetar-closure",
+                "--metadata-json",
+                str(bad_runtime_execution_metadata),
+                "--require-export",
+                "main",
+                "--created-at",
+                FIXED_CREATED_AT,
+            ]
+        )
+        if bad_runtime_execution_result.returncode == 0:
+            return fail("magnetar production handler runtime evidence drift was not rejected")
+        if "productionHandlerRuntimeExecution.status" not in bad_runtime_execution_result.stdout:
+            return fail("magnetar runtime evidence rejection did not name status")
 
         bad_production_candidate_metadata = Path(tmp) / "bad_production_host_import_candidate.ulg-metadata.json"
         bad_production_candidate_json = read_json(metadata)

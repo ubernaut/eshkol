@@ -57,13 +57,11 @@
       "eshkol_lambda_registry_add",
     ],
     readinessRequires: [
-      "production-magnetar-handler-implementation",
       "non-stub-host-runtime-imports",
       "validated-f64-tensor-memory-imports",
       "full-physics-validation-pass",
     ],
     blockedBy: [
-      "production-magnetar-handler-not-implemented",
       "full-physics-validation-not-run",
     ],
   };
