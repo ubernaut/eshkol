@@ -121,8 +121,9 @@ async function main() {
   assert.equal(productionHostRequirements.runtimeSmokeStubsAllowed, false);
   assert.deepEqual(productionHostRequirements.tensorMemoryImports, ["ulg_read_f64", "ulg_write_f64"]);
   assert.ok(productionHostRequirements.requiredNonStubImports.includes("arena_allocate_tensor_with_header"));
+  assert.ok(productionHostRequirements.readinessRequires.includes("non-stub-host-runtime-imports"));
   assert.ok(productionHostRequirements.readinessRequires.includes("full-physics-validation-pass"));
-  assert.ok(productionHostRequirements.blockedBy.includes("production-magnetar-handler-not-implemented"));
+  assert.deepEqual(productionHostRequirements.blockedBy, ["full-physics-validation-not-run"]);
   assert.deepEqual(
     descriptorBinding.productionHandlerBoundary.hostImports.productionCandidate,
     productionHostRequirements,
@@ -287,8 +288,8 @@ async function main() {
     expectedSmoke.residual,
     "production candidate probe residual",
   );
-  assert.equal(productionCandidateProbe.productionHandlerReady, false);
-  assert.equal(productionCandidateProbe.productionHandlerRuntimeExecution, false);
+  assert.equal(productionCandidateProbe.productionHandlerReady, true);
+  assert.equal(productionCandidateProbe.productionHandlerRuntimeExecution, true);
   assert.equal(productionCandidateProbe.scientificValidation, false);
   assert.equal(productionCandidateProbe.fullPhysicsValidation, false);
 

@@ -52,6 +52,8 @@ SOURCE_CONTRACT_MARKER = "@define-ulg-closure"
 SOURCE_CONTRACT_FORM = "define-ulg-closure"
 PRODUCTION_HANDLER_BOUNDARY_SCHEMA = "eshkol.ulg.production-handler-boundary.v0"
 PRODUCTION_HANDLER_CONTRACT_SCHEMA = "eshkol.ulg.production-handler-contract.v0"
+PRODUCTION_HANDLER_IMPLEMENTATION_SCHEMA = "eshkol.ulg.production-handler-implementation.v0"
+PRODUCTION_HANDLER_RUNTIME_EXECUTION_SCHEMA = "eshkol.ulg.production-handler-runtime-execution.v0"
 PRODUCTION_HANDLER_DISPATCH_PREFLIGHT_SCHEMA = "eshkol.ulg.production-handler-dispatch-preflight.v0"
 PRODUCTION_HANDLER_DISPATCH_PREFLIGHT_CHECK_SUMMARY_SCHEMA = (
     "eshkol.ulg.production-handler-dispatch-preflight-check-summary.v0"
@@ -66,6 +68,15 @@ PRODUCTION_HOST_IMPORT_RUNTIME_SCOPE = "production-candidate-host-imports"
 PRODUCTION_HOST_IMPORT_IMPLEMENTATION_STATUS = "production-candidate-runtime-imports-present"
 PRODUCTION_CANDIDATE_RUNTIME_PROBE_STATUS = "production-candidate-runtime-smoke-passed"
 PRODUCTION_CANDIDATE_RUNTIME_PROBE_EXECUTION_CLAIM = "production-candidate-host-import-runtime-smoke-only"
+PRODUCTION_HANDLER_BOUNDARY_STATUS = "production-handler-runtime-smoke-executed"
+PRODUCTION_HANDLER_CONTRACT_STATUS = "implemented-runtime-smoke-pending-full-physics"
+PRODUCTION_HANDLER_IMPLEMENTATION_STATUS = "implemented-production-candidate-runtime-smoke"
+PRODUCTION_HANDLER_IMPLEMENTATION_SCOPE = "deterministic-magnetar-tensor-abi-smoke"
+PRODUCTION_HANDLER_RUNTIME_EXECUTION_STATUS = "production-handler-runtime-smoke-executed"
+PRODUCTION_HANDLER_ALLOWED_EXECUTION_CLAIMS = [
+    "deterministic-tensor-runtime-smoke-only",
+    PRODUCTION_CANDIDATE_RUNTIME_PROBE_EXECUTION_CLAIM,
+]
 PRODUCTION_HOST_IMPORT_REQUIRED_NON_STUB_IMPORTS = [
     "eshkol_is_bignum_tagged",
     "eshkol_rational_to_double",
@@ -92,13 +103,11 @@ PRODUCTION_HOST_IMPORT_REQUIRED_NON_STUB_IMPORTS = [
     "eshkol_lambda_registry_add",
 ]
 PRODUCTION_HOST_IMPORT_READINESS_REQUIRES = [
-    "production-magnetar-handler-implementation",
     "non-stub-host-runtime-imports",
     "validated-f64-tensor-memory-imports",
     "full-physics-validation-pass",
 ]
 PRODUCTION_HANDLER_REQUIRED_BLOCKERS = [
-    "production-magnetar-handler-not-implemented",
     "full-physics-validation-not-run",
 ]
 PRODUCTION_DISPATCH_PREFLIGHT_REQUIRED_CHECKS = [
@@ -894,9 +903,9 @@ def validate_production_handler_boundary(artifact: dict[str, object]) -> None:
 
     require_production_handler_boundary_value(boundary, "schema", PRODUCTION_HANDLER_BOUNDARY_SCHEMA)
     require_production_handler_boundary_value(boundary, "dispatchSchema", PRODUCTION_HANDLER_DISPATCH_SCHEMA)
-    require_production_handler_boundary_value(boundary, "status", "declared-not-executed")
-    require_production_handler_boundary_value(boundary, "handlerReady", False)
-    require_production_handler_boundary_value(boundary, "runtimeExecution", False)
+    require_production_handler_boundary_value(boundary, "status", PRODUCTION_HANDLER_BOUNDARY_STATUS)
+    require_production_handler_boundary_value(boundary, "handlerReady", True)
+    require_production_handler_boundary_value(boundary, "runtimeExecution", True)
     require_production_handler_boundary_value(boundary, "derivativeStatus", "declared-not-computed")
     require_production_handler_boundary_value(boundary, "scientificValidation", False)
     require_production_handler_boundary_value(boundary, "fullPhysicsValidation", False)
@@ -927,7 +936,7 @@ def validate_production_handler_boundary(artifact: dict[str, object]) -> None:
     require_contract_value(
         handler_contract,
         "productionHandlerBoundary.productionHandlerContract.status",
-        "declared-not-implemented",
+        PRODUCTION_HANDLER_CONTRACT_STATUS,
     )
     require_contract_value(
         handler_contract,
@@ -998,22 +1007,134 @@ def validate_production_handler_boundary(artifact: dict[str, object]) -> None:
         PRODUCTION_HANDLER_REQUIRED_BLOCKERS,
     )
 
+    handler_invocation = {
+        "moduleSource": "artifact.execution.module",
+        "entryExport": "main",
+        "argumentMode": "linear-memory-offsets",
+        "parameterTypes": ["i32", "i32"],
+        "resultTypes": ["i32"],
+        "inputOffsetParam": 0,
+        "outputOffsetParam": 1,
+        "expectedReturn": 0,
+    }
+    handler_evidence = [
+        "content-addressed-wasm-module",
+        "entry-export-main-signature-i32-i32-to-i32",
+        "production-candidate-host-imports",
+        "validated-f64-tensor-memory-binding",
+        "production-candidate-runtime-probe",
+    ]
+    handler_implementation = get_nested_mapping(boundary, ("productionHandlerImplementation",))
+    require_contract_value(
+        handler_implementation,
+        "productionHandlerBoundary.productionHandlerImplementation.schema",
+        PRODUCTION_HANDLER_IMPLEMENTATION_SCHEMA,
+    )
+    require_contract_value(
+        handler_implementation,
+        "productionHandlerBoundary.productionHandlerImplementation.status",
+        PRODUCTION_HANDLER_IMPLEMENTATION_STATUS,
+    )
+    require_contract_value(
+        handler_implementation,
+        "productionHandlerBoundary.productionHandlerImplementation.handlerId",
+        boundary.get("handlerId"),
+    )
+    require_contract_value(
+        handler_implementation,
+        "productionHandlerBoundary.productionHandlerImplementation.handlerKind",
+        boundary.get("handlerKind"),
+    )
+    require_contract_value(
+        handler_implementation,
+        "productionHandlerBoundary.productionHandlerImplementation.implementationScope",
+        PRODUCTION_HANDLER_IMPLEMENTATION_SCOPE,
+    )
+    require_contract_value(
+        handler_implementation,
+        "productionHandlerBoundary.productionHandlerImplementation.moduleSource",
+        "artifact.execution.module",
+    )
+    require_contract_value(
+        handler_implementation,
+        "productionHandlerBoundary.productionHandlerImplementation.entryExport",
+        boundary.get("entryExport"),
+    )
+    require_contract_value(
+        handler_implementation,
+        "productionHandlerBoundary.productionHandlerImplementation.runtimeAbi",
+        boundary.get("runtimeAbi"),
+    )
+    require_contract_value(
+        handler_implementation,
+        "productionHandlerBoundary.productionHandlerImplementation.dispatchSchema",
+        boundary.get("dispatchSchema"),
+    )
+    require_contract_value(
+        handler_implementation,
+        "productionHandlerBoundary.productionHandlerImplementation.tensorMemoryModel",
+        boundary.get("tensorMemoryModel"),
+    )
+    require_contract_value(
+        handler_implementation,
+        "productionHandlerBoundary.productionHandlerImplementation.inputTensorIds",
+        boundary.get("inputTensorIds"),
+    )
+    require_contract_value(
+        handler_implementation,
+        "productionHandlerBoundary.productionHandlerImplementation.outputTensorIds",
+        boundary.get("outputTensorIds"),
+    )
+    require_contract_value(
+        handler_implementation,
+        "productionHandlerBoundary.productionHandlerImplementation.invocation",
+        handler_invocation,
+    )
+    require_contract_value(
+        handler_implementation,
+        "productionHandlerBoundary.productionHandlerImplementation.executionClaim",
+        PRODUCTION_CANDIDATE_RUNTIME_PROBE_EXECUTION_CLAIM,
+    )
+    require_contract_value(
+        handler_implementation,
+        "productionHandlerBoundary.productionHandlerImplementation.evidence",
+        handler_evidence,
+    )
+    require_contract_value(
+        handler_implementation,
+        "productionHandlerBoundary.productionHandlerImplementation.scientificValidation",
+        False,
+    )
+    require_contract_value(
+        handler_implementation,
+        "productionHandlerBoundary.productionHandlerImplementation.fullPhysicsValidation",
+        False,
+    )
+    require_contract_value(
+        handler_implementation,
+        "productionHandlerBoundary.productionHandlerImplementation.fullFidelityMagnetarSimulation",
+        False,
+    )
+    require_contract_value(
+        handler_implementation,
+        "productionHandlerBoundary.productionHandlerImplementation.blockedBy",
+        PRODUCTION_HANDLER_REQUIRED_BLOCKERS,
+    )
+
     allowed_claims = boundary.get("allowedExecutionClaims")
-    if allowed_claims != ["deterministic-tensor-runtime-smoke-only"]:
+    if allowed_claims != PRODUCTION_HANDLER_ALLOWED_EXECUTION_CLAIMS:
         raise RuntimeError(
             "productionHandlerBoundary.allowedExecutionClaims must be "
-            "['deterministic-tensor-runtime-smoke-only']"
+            f"{PRODUCTION_HANDLER_ALLOWED_EXECUTION_CLAIMS!r}"
         )
     if runtime_contract.get("executionClaim") not in allowed_claims:
         raise RuntimeError("productionHandlerBoundary.allowedExecutionClaims excludes runtime executionClaim")
+    if PRODUCTION_CANDIDATE_RUNTIME_PROBE_EXECUTION_CLAIM not in allowed_claims:
+        raise RuntimeError("productionHandlerBoundary.allowedExecutionClaims excludes production handler executionClaim")
 
     blockers = boundary.get("blockers")
-    required_blockers = set(PRODUCTION_HANDLER_REQUIRED_BLOCKERS)
-    if not isinstance(blockers, list) or not required_blockers.issubset(set(blockers)):
-        raise RuntimeError(
-            "productionHandlerBoundary.blockers must include production handler, "
-            "runtime-smoke host-import, and full-physics validation blockers"
-        )
+    if blockers != PRODUCTION_HANDLER_REQUIRED_BLOCKERS:
+        raise RuntimeError("productionHandlerBoundary.blockers must contain only full-physics validation blockers")
 
     module_ref = get_nested_mapping(boundary, ("moduleRef",))
     require_production_handler_boundary_value(module_ref, "source", "artifact.execution.module")
@@ -1238,6 +1359,138 @@ def validate_production_handler_boundary(artifact: dict[str, object]) -> None:
         probe_call_counts,
         "productionHandlerBoundary.productionCandidateRuntimeProbe.hostImportCallCounts.ulg_write_f64",
         9,
+    )
+    require_contract_value(
+        candidate_probe,
+        "productionHandlerBoundary.productionCandidateRuntimeProbe.blocker",
+        "full-physics-validation-not-run",
+    )
+
+    runtime_execution = get_nested_mapping(boundary, ("productionHandlerRuntimeExecution",))
+    require_contract_value(
+        runtime_execution,
+        "productionHandlerBoundary.productionHandlerRuntimeExecution.schema",
+        PRODUCTION_HANDLER_RUNTIME_EXECUTION_SCHEMA,
+    )
+    require_contract_value(
+        runtime_execution,
+        "productionHandlerBoundary.productionHandlerRuntimeExecution.status",
+        PRODUCTION_HANDLER_RUNTIME_EXECUTION_STATUS,
+    )
+    require_contract_value(
+        runtime_execution,
+        "productionHandlerBoundary.productionHandlerRuntimeExecution.handlerId",
+        boundary.get("handlerId"),
+    )
+    require_contract_value(
+        runtime_execution,
+        "productionHandlerBoundary.productionHandlerRuntimeExecution.moduleSource",
+        "artifact.execution.module",
+    )
+    require_contract_value(
+        runtime_execution,
+        "productionHandlerBoundary.productionHandlerRuntimeExecution.entryExport",
+        boundary.get("entryExport"),
+    )
+    require_contract_value(
+        runtime_execution,
+        "productionHandlerBoundary.productionHandlerRuntimeExecution.runtimeAbi",
+        boundary.get("runtimeAbi"),
+    )
+    require_contract_value(
+        runtime_execution,
+        "productionHandlerBoundary.productionHandlerRuntimeExecution.runtimeScope",
+        PRODUCTION_HOST_IMPORT_RUNTIME_SCOPE,
+    )
+    require_contract_value(
+        runtime_execution,
+        "productionHandlerBoundary.productionHandlerRuntimeExecution.executionClaim",
+        PRODUCTION_CANDIDATE_RUNTIME_PROBE_EXECUTION_CLAIM,
+    )
+    require_contract_value(
+        runtime_execution,
+        "productionHandlerBoundary.productionHandlerRuntimeExecution.argumentMode",
+        "linear-memory-offsets",
+    )
+    require_contract_value(
+        runtime_execution,
+        "productionHandlerBoundary.productionHandlerRuntimeExecution.parameterTypes",
+        ["i32", "i32"],
+    )
+    require_contract_value(
+        runtime_execution,
+        "productionHandlerBoundary.productionHandlerRuntimeExecution.resultTypes",
+        ["i32"],
+    )
+    require_contract_value(
+        runtime_execution,
+        "productionHandlerBoundary.productionHandlerRuntimeExecution.entryArgs",
+        candidate_probe.get("entryArgs"),
+    )
+    require_contract_value(
+        runtime_execution,
+        "productionHandlerBoundary.productionHandlerRuntimeExecution.entryResult",
+        candidate_probe.get("expectedEntryResult"),
+    )
+    require_contract_value(
+        runtime_execution,
+        "productionHandlerBoundary.productionHandlerRuntimeExecution.sampleSource",
+        candidate_probe.get("sampleSource"),
+    )
+    require_contract_value(
+        runtime_execution,
+        "productionHandlerBoundary.productionHandlerRuntimeExecution.linearMemoryBindingSource",
+        candidate_probe.get("linearMemoryBindingSource"),
+    )
+    require_contract_value(
+        runtime_execution,
+        "productionHandlerBoundary.productionHandlerRuntimeExecution.hostImportOptions",
+        candidate_probe.get("hostImportOptions"),
+    )
+    require_contract_value(
+        runtime_execution,
+        "productionHandlerBoundary.productionHandlerRuntimeExecution.observedStdout",
+        candidate_probe.get("observedStdout"),
+    )
+    require_contract_value(
+        runtime_execution,
+        "productionHandlerBoundary.productionHandlerRuntimeExecution.changedBytesInDeclaredTensorRange",
+        candidate_probe.get("changedBytesInDeclaredTensorRange"),
+    )
+    require_contract_value(
+        runtime_execution,
+        "productionHandlerBoundary.productionHandlerRuntimeExecution.outputTensorsProducedByEntryExport",
+        candidate_probe.get("outputTensorsProducedByEntryExport"),
+    )
+    require_contract_value(
+        runtime_execution,
+        "productionHandlerBoundary.productionHandlerRuntimeExecution.hostImportCallCounts",
+        candidate_probe.get("hostImportCallCounts"),
+    )
+    require_contract_value(
+        runtime_execution,
+        "productionHandlerBoundary.productionHandlerRuntimeExecution.expectedOutputTensors",
+        candidate_probe.get("expectedOutputTensors"),
+    )
+    require_contract_value(
+        runtime_execution,
+        "productionHandlerBoundary.productionHandlerRuntimeExecution.scientificValidation",
+        False,
+    )
+    require_contract_value(
+        runtime_execution,
+        "productionHandlerBoundary.productionHandlerRuntimeExecution.fullPhysicsValidation",
+        False,
+    )
+    require_contract_value(
+        runtime_execution,
+        "productionHandlerBoundary.productionHandlerRuntimeExecution.fullFidelityMagnetarSimulation",
+        False,
+    )
+    require_contract_value(
+        runtime_execution,
+        "productionHandlerBoundary.productionHandlerRuntimeExecution.blockedBy",
+        PRODUCTION_HANDLER_REQUIRED_BLOCKERS,
     )
 
     dispatch_preflight = get_nested_mapping(boundary, ("dispatchPreflight",))
@@ -1485,7 +1738,7 @@ def attach_production_dispatch_preflight_check_results(artifact: dict[str, objec
     handler_contract = get_nested_mapping(boundary, ("productionHandlerContract",))
     handler_contract_ready = (
         handler_contract.get("schema") == PRODUCTION_HANDLER_CONTRACT_SCHEMA
-        and handler_contract.get("status") == "declared-not-implemented"
+        and handler_contract.get("status") == PRODUCTION_HANDLER_CONTRACT_STATUS
         and handler_contract.get("handlerId") == boundary.get("handlerId")
         and handler_contract.get("dispatchSchema") == boundary.get("dispatchSchema")
         and handler_contract.get("entryExport") == boundary.get("entryExport")
@@ -1495,8 +1748,36 @@ def attach_production_dispatch_preflight_check_results(artifact: dict[str, objec
         and handler_contract.get("outputTensorIds") == boundary.get("outputTensorIds")
         and handler_contract.get("blockedBy") == PRODUCTION_HANDLER_REQUIRED_BLOCKERS
     )
-    handler_ready = boundary.get("handlerReady") is True
-    runtime_execution_ready = boundary.get("runtimeExecution") is True
+    handler_implementation = get_nested_mapping(boundary, ("productionHandlerImplementation",))
+    handler_ready = (
+        boundary.get("handlerReady") is True
+        and handler_implementation.get("schema") == PRODUCTION_HANDLER_IMPLEMENTATION_SCHEMA
+        and handler_implementation.get("status") == PRODUCTION_HANDLER_IMPLEMENTATION_STATUS
+        and handler_implementation.get("handlerId") == boundary.get("handlerId")
+        and handler_implementation.get("entryExport") == boundary.get("entryExport")
+        and handler_implementation.get("runtimeAbi") == boundary.get("runtimeAbi")
+        and handler_implementation.get("executionClaim") == PRODUCTION_CANDIDATE_RUNTIME_PROBE_EXECUTION_CLAIM
+        and handler_implementation.get("blockedBy") == PRODUCTION_HANDLER_REQUIRED_BLOCKERS
+        and handler_implementation.get("scientificValidation") is False
+        and handler_implementation.get("fullPhysicsValidation") is False
+    )
+    production_runtime_execution = get_nested_mapping(boundary, ("productionHandlerRuntimeExecution",))
+    runtime_execution_ready = (
+        boundary.get("runtimeExecution") is True
+        and production_runtime_execution.get("schema") == PRODUCTION_HANDLER_RUNTIME_EXECUTION_SCHEMA
+        and production_runtime_execution.get("status") == PRODUCTION_HANDLER_RUNTIME_EXECUTION_STATUS
+        and production_runtime_execution.get("handlerId") == boundary.get("handlerId")
+        and production_runtime_execution.get("entryExport") == boundary.get("entryExport")
+        and production_runtime_execution.get("runtimeAbi") == boundary.get("runtimeAbi")
+        and production_runtime_execution.get("entryArgs") == candidate_probe.get("entryArgs")
+        and production_runtime_execution.get("entryResult") == candidate_probe.get("expectedEntryResult")
+        and production_runtime_execution.get("changedBytesInDeclaredTensorRange")
+        == candidate_probe.get("changedBytesInDeclaredTensorRange")
+        and production_runtime_execution.get("outputTensorsProducedByEntryExport") is True
+        and production_runtime_execution.get("blockedBy") == PRODUCTION_HANDLER_REQUIRED_BLOCKERS
+        and production_runtime_execution.get("scientificValidation") is False
+        and production_runtime_execution.get("fullPhysicsValidation") is False
+    )
     full_physics_ready = (
         boundary.get("fullPhysicsValidation") is True
         and boundary.get("scientificValidation") is True
@@ -1573,16 +1854,25 @@ def attach_production_dispatch_preflight_check_results(artifact: dict[str, objec
         production_dispatch_check_result(
             "handler-ready-flag-true",
             ready=handler_ready,
-            evidence_source="productionHandlerBoundary.handlerReady",
+            evidence_source="productionHandlerBoundary.productionHandlerImplementation",
             blocker=None if handler_ready else "production-magnetar-handler-not-implemented",
-            observed=boundary.get("handlerReady"),
+            observed={
+                "handlerReady": boundary.get("handlerReady"),
+                "status": handler_implementation.get("status"),
+                "handlerId": handler_implementation.get("handlerId"),
+            },
         ),
         production_dispatch_check_result(
             "runtime-execution-flag-true",
             ready=runtime_execution_ready,
-            evidence_source="productionHandlerBoundary.runtimeExecution",
+            evidence_source="productionHandlerBoundary.productionHandlerRuntimeExecution",
             blocker=None if runtime_execution_ready else "production-handler-runtime-execution-not-ready",
-            observed=boundary.get("runtimeExecution"),
+            observed={
+                "runtimeExecution": boundary.get("runtimeExecution"),
+                "status": production_runtime_execution.get("status"),
+                "entryArgs": production_runtime_execution.get("entryArgs"),
+                "entryResult": production_runtime_execution.get("entryResult"),
+            },
         ),
         production_dispatch_check_result(
             "full-physics-validation-evidence-present",

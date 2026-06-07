@@ -9,8 +9,8 @@ declared input offsets and writes declared output tensor bytes.
 ## Constraints
 
 - Keep `scientificValidation=false` and `fullPhysicsValidation=false`.
-- Keep production handler readiness false until a production handler and real
-  physics validation exist.
+- Keep production dispatch readiness blocked until real physics validation
+  exists.
 - Do not push.
 - Make one local checkpoint commit after focused validation.
 
@@ -49,11 +49,13 @@ declared input offsets and writes declared output tensor bytes.
 13. Declare a concrete `eshkol.ulg.production-handler-contract.v0` interface
     for the future production handler invocation and include it in computed
     preflight evidence without claiming the handler is implemented.
-14. Run focused Eshkol tests, `git diff --check`, then commit locally.
+14. Add production-candidate implementation/runtime-execution evidence for the
+    deterministic tensor ABI handler so handler/runtime preflight checks pass
+    while scientific/full-physics validation remains false.
+15. Run focused Eshkol tests, `git diff --check`, then commit locally.
 
 ## Remaining Non-Goals
 
-- No production magnetar handler.
-- No production handler runtime execution.
+- No scientifically validated full-physics magnetar handler.
 - No derivative computation.
 - No scientific or full-physics validation.
