@@ -67,6 +67,7 @@ PRODUCTION_DISPATCH_PREFLIGHT_REQUIRED_CHECKS = [
     "entry-export-main-signature-i32-i32-to-i32",
     "non-stub-host-imports-present",
     "f64-tensor-memory-binding-validated",
+    "production-candidate-runtime-probe-passed",
     "runtime-smoke-stubs-rejected-for-production",
     "handler-ready-flag-true",
     "runtime-execution-flag-true",
@@ -77,6 +78,7 @@ PRODUCTION_DISPATCH_PREFLIGHT_PASSED_CHECKS = [
     "entry-export-main-signature-i32-i32-to-i32",
     "non-stub-host-imports-present",
     "f64-tensor-memory-binding-validated",
+    "production-candidate-runtime-probe-passed",
     "runtime-smoke-stubs-rejected-for-production",
 ]
 PRODUCTION_DISPATCH_PREFLIGHT_BLOCKED_CHECKS = [
@@ -634,6 +636,78 @@ def validate_artifact(artifact: dict[str, object], source_path: Path) -> str | N
         return "magnetar production handler boundary tensor memory binding claim is wrong"
     if tensor_memory_binding.get("entryExportConsumesOffsets") is not True:
         return "magnetar production handler boundary did not record tensor entry consumption"
+    production_candidate_probe = production_boundary.get("productionCandidateRuntimeProbe", {})
+    if production_candidate_probe.get("schema") != "eshkol.ulg.production-candidate-runtime-probe.v0":
+        return "magnetar production candidate runtime probe schema is wrong"
+    if production_candidate_probe.get("status") != "production-candidate-runtime-smoke-passed":
+        return "magnetar production candidate runtime probe status is wrong"
+    if production_candidate_probe.get("runtimeScope") != "production-candidate-host-imports":
+        return "magnetar production candidate runtime probe scope is wrong"
+    if production_candidate_probe.get("implementationStatus") != "production-candidate-runtime-imports-present":
+        return "magnetar production candidate runtime probe implementation status is wrong"
+    if production_candidate_probe.get("executionClaim") != "production-candidate-host-import-runtime-smoke-only":
+        return "magnetar production candidate runtime probe execution claim is wrong"
+    if production_candidate_probe.get("entryExport") != "main":
+        return "magnetar production candidate runtime probe entry export is wrong"
+    if production_candidate_probe.get("entryArgs") != [131072, 131136]:
+        return "magnetar production candidate runtime probe entry args are wrong"
+    if production_candidate_probe.get("expectedEntryResult") != 0:
+        return "magnetar production candidate runtime probe expected result is wrong"
+    if production_candidate_probe.get("sampleSource") != (
+        "validation.closureDescriptor.descriptorBinding.ulgInterpolationTable.samples[0]"
+    ):
+        return "magnetar production candidate runtime probe sample source is wrong"
+    if production_candidate_probe.get("linearMemoryBindingSource") != (
+        "validation.closureDescriptor.descriptorBinding.closureTensorRuntimeContract.linearMemoryBinding"
+    ):
+        return "magnetar production candidate runtime probe memory binding source is wrong"
+    probe_host_options = production_candidate_probe.get("hostImportOptions", {})
+    if probe_host_options.get("factory") != "createEshkolHostImportObject":
+        return "magnetar production candidate runtime probe host factory is wrong"
+    if probe_host_options.get("productionCandidateRuntimeImports") is not True:
+        return "magnetar production candidate runtime probe did not request production-candidate imports"
+    if probe_host_options.get("runtimeSmokeStubs") is not False:
+        return "magnetar production candidate runtime probe permits smoke stubs"
+    if probe_host_options.get("f64TensorMemoryImports") is not True:
+        return "magnetar production candidate runtime probe lost f64 tensor imports"
+    observed_stdout = production_candidate_probe.get("observedStdout", {})
+    if observed_stdout.get("expectedText") != "" or observed_stdout.get("byteLength") != 0:
+        return "magnetar production candidate runtime probe stdout is wrong"
+    if observed_stdout.get("sha256") != "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855":
+        return "magnetar production candidate runtime probe stdout hash is wrong"
+    if production_candidate_probe.get("changedBytesInDeclaredTensorRange") != 64:
+        return "magnetar production candidate runtime probe changed byte count is wrong"
+    if production_candidate_probe.get("outputTensorsProducedByEntryExport") is not True:
+        return "magnetar production candidate runtime probe did not record output production"
+    probe_call_counts = production_candidate_probe.get("hostImportCallCounts", {})
+    if probe_call_counts.get("ulg_read_f64") != 12 or probe_call_counts.get("ulg_write_f64") != 9:
+        return "magnetar production candidate runtime probe call counts are wrong"
+    probe_expected_outputs = production_candidate_probe.get("expectedOutputTensors", {})
+    if probe_expected_outputs.get("magnetar-closure-update") != [
+        0.010900000000000002,
+        -0.0092,
+        0.00062,
+        -0.00046000000000000007,
+        0.0044,
+        -0.00020000000000000017,
+        0.0001,
+        0,
+    ]:
+        return "magnetar production candidate runtime probe update tensor is wrong"
+    if probe_expected_outputs.get("closure-residual") != [0.10800000000000001]:
+        return "magnetar production candidate runtime probe residual tensor is wrong"
+    if production_candidate_probe.get("productionHandlerReady") is not False:
+        return "magnetar production candidate runtime probe overstates handler readiness"
+    if production_candidate_probe.get("productionHandlerRuntimeExecution") is not False:
+        return "magnetar production candidate runtime probe overstates production runtime execution"
+    if production_candidate_probe.get("scientificValidation") is not False:
+        return "magnetar production candidate runtime probe overstates scientific validation"
+    if production_candidate_probe.get("fullPhysicsValidation") is not False:
+        return "magnetar production candidate runtime probe overstates full physics validation"
+    if production_candidate_probe.get("fullFidelityMagnetarSimulation") is not False:
+        return "magnetar production candidate runtime probe overstates full-fidelity simulation"
+    if production_candidate_probe.get("blocker") != "production-candidate-runtime-smoke-only-production-handler-not-ready":
+        return "magnetar production candidate runtime probe blocker is wrong"
     dispatch_preflight = production_boundary.get("dispatchPreflight", {})
     if dispatch_preflight.get("schema") != "eshkol.ulg.production-handler-dispatch-preflight.v0":
         return "magnetar production dispatch preflight schema is wrong"
@@ -696,6 +770,9 @@ def validate_artifact(artifact: dict[str, object], source_path: Path) -> str | N
     non_stub_result = check_result_by_name.get("non-stub-host-imports-present", {})
     if non_stub_result.get("status") != "pass" or non_stub_result.get("ready") is not True:
         return "magnetar production dispatch preflight non-stub import check did not pass"
+    probe_result = check_result_by_name.get("production-candidate-runtime-probe-passed", {})
+    if probe_result.get("status") != "pass" or probe_result.get("ready") is not True:
+        return "magnetar production dispatch preflight production-candidate probe check did not pass"
     check_summary = dispatch_preflight.get("checkSummary", {})
     if check_summary.get("schema") != "eshkol.ulg.production-handler-dispatch-preflight-check-summary.v0":
         return "magnetar production dispatch preflight check summary schema is wrong"
@@ -1007,7 +1084,7 @@ def main(argv: list[str]) -> int:
         bad_check_summary_artifact = copy.deepcopy(artifact)
         bad_check_summary_artifact["validation"]["closureDescriptor"]["descriptorBinding"][
             "productionHandlerBoundary"
-        ]["dispatchPreflight"]["checkSummary"]["passedCount"] = 6
+        ]["dispatchPreflight"]["checkSummary"]["passedCount"] = 7
         if schema_validation_error(contract_schema, bad_check_summary_artifact) is None:
             return fail("magnetar production dispatch preflight check summary drift was not rejected")
 
@@ -1127,6 +1204,40 @@ def main(argv: list[str]) -> int:
             return fail("magnetar production dispatch preflight smoke-stub overclaim was not rejected")
         if "dispatchPreflight.runtimeSmokeStubsAllowed" not in bad_dispatch_preflight_result.stdout:
             return fail("magnetar production dispatch preflight rejection did not name runtimeSmokeStubsAllowed")
+
+        bad_candidate_probe_metadata = Path(tmp) / "bad_candidate_runtime_probe.ulg-metadata.json"
+        bad_candidate_probe_json = read_json(metadata)
+        bad_candidate_probe_json["validation"]["closureDescriptor"]["descriptorBinding"][
+            "productionHandlerBoundary"
+        ]["productionCandidateRuntimeProbe"]["status"] = "failed"
+        bad_candidate_probe_metadata.write_text(
+            json.dumps(bad_candidate_probe_json),
+            encoding="utf-8",
+        )
+        bad_candidate_probe_bundle_dir = Path(tmp) / "bad-candidate-runtime-probe-bundle"
+        bad_candidate_probe_result = run(
+            [
+                sys.executable,
+                str(helper),
+                str(source),
+                "--eshkol-run",
+                str(args.eshkol_run),
+                "--output-dir",
+                str(bad_candidate_probe_bundle_dir),
+                "--name",
+                "magnetar-closure",
+                "--metadata-json",
+                str(bad_candidate_probe_metadata),
+                "--require-export",
+                "main",
+                "--created-at",
+                FIXED_CREATED_AT,
+            ]
+        )
+        if bad_candidate_probe_result.returncode == 0:
+            return fail("magnetar production candidate runtime probe drift was not rejected")
+        if "productionCandidateRuntimeProbe.status" not in bad_candidate_probe_result.stdout:
+            return fail("magnetar production candidate runtime probe rejection did not name status")
 
         bad_linear_metadata = Path(tmp) / "bad_linear_memory_binding.ulg-metadata.json"
         bad_linear_json = read_json(metadata)

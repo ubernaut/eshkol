@@ -11,17 +11,19 @@
 - `eshkol_host_imports_smoke_test` compiles the magnetar fixture to wasm,
   instantiates deterministic host imports, calls `main(131072, 131136)`, and
   checks f64 tensor output bytes, host import calls, the exported production
-  host-import candidate requirements descriptor, and the separate
-  production-candidate host-import mode.
+  host-import candidate requirements descriptor, the separate
+  production-candidate host-import mode, and the production-candidate runtime
+  probe metadata against a real production-candidate host-import execution.
 - `ulg_magnetar_closure_fixture_test` exports the artifact bundle, validates
   schema/metadata, verifies `execution.entryExport == "main"` under
   `--require-export main`, rejects scientific/full-physics overclaims, and
   rejects production host-import candidate and dispatch preflight drift that
   would permit smoke stubs. It also verifies the computed production dispatch
   preflight `checkResults`/`checkSummary` split: module hash, entry signature,
-  non-stub host imports, f64 tensor memory binding, and smoke-stub rejection
-  pass; handler readiness, runtime execution, and full-physics validation remain
-  blocked. The same fixture now exports a source file with a top-level
+  non-stub host imports, f64 tensor memory binding, production-candidate runtime
+  probe, and smoke-stub rejection pass; handler readiness, production runtime
+  execution, and full-physics validation remain blocked. The same fixture now
+  exports a source file with a top-level
   `(define-ulg-closure ...)` metadata form, verifies that the helper filters
   that provenance-only form for AOT compilation, and keeps original source hash
   and source-contract provenance intact.

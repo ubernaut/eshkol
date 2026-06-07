@@ -371,6 +371,7 @@
         "moduleRef",
         "hostImports",
         "tensorMemoryBinding",
+        "productionCandidateRuntimeProbe",
         "dispatchPreflight",
         "allowedExecutionClaims",
         "blockers",
@@ -509,6 +510,95 @@
             "entryExportConsumesOffsets": { "const": true }
           }
         },
+        "productionCandidateRuntimeProbe": {
+          "type": "object",
+          "required": [
+            "schema",
+            "status",
+            "runtimeScope",
+            "implementationStatus",
+            "executionClaim",
+            "entryExport",
+            "entryArgs",
+            "expectedEntryResult",
+            "sampleSource",
+            "linearMemoryBindingSource",
+            "hostImportOptions",
+            "observedStdout",
+            "changedBytesInDeclaredTensorRange",
+            "outputTensorsProducedByEntryExport",
+            "hostImportCallCounts",
+            "expectedOutputTensors",
+            "productionHandlerReady",
+            "productionHandlerRuntimeExecution",
+            "scientificValidation",
+            "fullPhysicsValidation",
+            "fullFidelityMagnetarSimulation",
+            "blocker"
+          ],
+          "additionalProperties": true,
+          "properties": {
+            "schema": { "const": "eshkol.ulg.production-candidate-runtime-probe.v0" },
+            "status": { "const": "production-candidate-runtime-smoke-passed" },
+            "runtimeScope": { "const": "production-candidate-host-imports" },
+            "implementationStatus": { "const": "production-candidate-runtime-imports-present" },
+            "executionClaim": { "const": "production-candidate-host-import-runtime-smoke-only" },
+            "entryExport": { "const": "main" },
+            "entryArgs": { "const": [131072, 131136] },
+            "expectedEntryResult": { "const": 0 },
+            "sampleSource": {
+              "const": "validation.closureDescriptor.descriptorBinding.ulgInterpolationTable.samples[0]"
+            },
+            "linearMemoryBindingSource": {
+              "const": "validation.closureDescriptor.descriptorBinding.closureTensorRuntimeContract.linearMemoryBinding"
+            },
+            "hostImportOptions": {
+              "type": "object",
+              "required": [
+                "factory",
+                "productionCandidateRuntimeImports",
+                "runtimeSmokeStubs",
+                "f64TensorMemoryImports"
+              ],
+              "additionalProperties": true,
+              "properties": {
+                "factory": { "const": "createEshkolHostImportObject" },
+                "productionCandidateRuntimeImports": { "const": true },
+                "runtimeSmokeStubs": { "const": false },
+                "f64TensorMemoryImports": { "const": true }
+              }
+            },
+            "observedStdout": {
+              "type": "object",
+              "required": ["expectedText", "sha256", "byteLength"],
+              "additionalProperties": true,
+              "properties": {
+                "expectedText": { "const": "" },
+                "sha256": {
+                  "const": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+                },
+                "byteLength": { "const": 0 }
+              }
+            },
+            "changedBytesInDeclaredTensorRange": { "const": 64 },
+            "outputTensorsProducedByEntryExport": { "const": true },
+            "hostImportCallCounts": {
+              "type": "object",
+              "required": ["ulg_read_f64", "ulg_write_f64"],
+              "additionalProperties": true,
+              "properties": {
+                "ulg_read_f64": { "const": 12 },
+                "ulg_write_f64": { "const": 9 }
+              }
+            },
+            "productionHandlerReady": { "const": false },
+            "productionHandlerRuntimeExecution": { "const": false },
+            "scientificValidation": { "const": false },
+            "fullPhysicsValidation": { "const": false },
+            "fullFidelityMagnetarSimulation": { "const": false },
+            "blocker": { "const": "production-candidate-runtime-smoke-only-production-handler-not-ready" }
+          }
+        },
         "dispatchPreflight": {
           "type": "object",
           "required": [
@@ -561,6 +651,7 @@
                 "entry-export-main-signature-i32-i32-to-i32",
                 "non-stub-host-imports-present",
                 "f64-tensor-memory-binding-validated",
+                "production-candidate-runtime-probe-passed",
                 "runtime-smoke-stubs-rejected-for-production",
                 "handler-ready-flag-true",
                 "runtime-execution-flag-true",
@@ -583,8 +674,8 @@
             },
             "checkResults": {
               "type": "array",
-              "minItems": 8,
-              "maxItems": 8,
+              "minItems": 9,
+              "maxItems": 9,
               "items": {
                 "type": "object",
                 "required": ["check", "status", "ready", "evidenceSource"],
@@ -596,6 +687,7 @@
                       "entry-export-main-signature-i32-i32-to-i32",
                       "non-stub-host-imports-present",
                       "f64-tensor-memory-binding-validated",
+                      "production-candidate-runtime-probe-passed",
                       "runtime-smoke-stubs-rejected-for-production",
                       "handler-ready-flag-true",
                       "runtime-execution-flag-true",
@@ -630,8 +722,8 @@
                 "status": { "const": "blocked" },
                 "ready": { "const": false },
                 "computedBy": { "const": "eshkol-ulg-closure-artifact-v0.3" },
-                "totalRequiredCheckCount": { "const": 8 },
-                "passedCount": { "const": 5 },
+                "totalRequiredCheckCount": { "const": 9 },
+                "passedCount": { "const": 6 },
                 "blockedCount": { "const": 3 },
                 "passedChecks": {
                   "const": [
@@ -639,6 +731,7 @@
                     "entry-export-main-signature-i32-i32-to-i32",
                     "non-stub-host-imports-present",
                     "f64-tensor-memory-binding-validated",
+                    "production-candidate-runtime-probe-passed",
                     "runtime-smoke-stubs-rejected-for-production"
                   ]
                 },

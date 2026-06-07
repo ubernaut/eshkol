@@ -55,6 +55,7 @@ PRODUCTION_HANDLER_DISPATCH_PREFLIGHT_SCHEMA = "eshkol.ulg.production-handler-di
 PRODUCTION_HANDLER_DISPATCH_PREFLIGHT_CHECK_SUMMARY_SCHEMA = (
     "eshkol.ulg.production-handler-dispatch-preflight-check-summary.v0"
 )
+PRODUCTION_CANDIDATE_RUNTIME_PROBE_SCHEMA = "eshkol.ulg.production-candidate-runtime-probe.v0"
 PRODUCTION_HANDLER_DISPATCH_SCHEMA = "peercompute.ulg.dispatch-service-handler-context.v0"
 PRODUCTION_HOST_IMPORT_CANDIDATE_SCHEMA = "eshkol.ulg.production-host-import-candidate.v0"
 SMOKE_RUNTIME_ABI = "wasm32-unknown-unknown:eshkol-host-imports-smoke-v0"
@@ -62,6 +63,8 @@ PRODUCTION_RUNTIME_ABI = "wasm32-unknown-unknown:eshkol-host-imports-production-
 PRODUCTION_HOST_IMPORT_CANDIDATE_STATUS = "production-candidate-runtime-imports-implemented"
 PRODUCTION_HOST_IMPORT_RUNTIME_SCOPE = "production-candidate-host-imports"
 PRODUCTION_HOST_IMPORT_IMPLEMENTATION_STATUS = "production-candidate-runtime-imports-present"
+PRODUCTION_CANDIDATE_RUNTIME_PROBE_STATUS = "production-candidate-runtime-smoke-passed"
+PRODUCTION_CANDIDATE_RUNTIME_PROBE_EXECUTION_CLAIM = "production-candidate-host-import-runtime-smoke-only"
 PRODUCTION_HOST_IMPORT_REQUIRED_NON_STUB_IMPORTS = [
     "eshkol_is_bignum_tagged",
     "eshkol_rational_to_double",
@@ -102,6 +105,7 @@ PRODUCTION_DISPATCH_PREFLIGHT_REQUIRED_CHECKS = [
     "entry-export-main-signature-i32-i32-to-i32",
     "non-stub-host-imports-present",
     "f64-tensor-memory-binding-validated",
+    "production-candidate-runtime-probe-passed",
     "runtime-smoke-stubs-rejected-for-production",
     "handler-ready-flag-true",
     "runtime-execution-flag-true",
@@ -1036,6 +1040,125 @@ def validate_production_handler_boundary(artifact: dict[str, object]) -> None:
             True,
         )
 
+    candidate_probe = get_nested_mapping(boundary, ("productionCandidateRuntimeProbe",))
+    require_contract_value(
+        candidate_probe,
+        "productionHandlerBoundary.productionCandidateRuntimeProbe.schema",
+        PRODUCTION_CANDIDATE_RUNTIME_PROBE_SCHEMA,
+    )
+    require_contract_value(
+        candidate_probe,
+        "productionHandlerBoundary.productionCandidateRuntimeProbe.status",
+        PRODUCTION_CANDIDATE_RUNTIME_PROBE_STATUS,
+    )
+    require_contract_value(
+        candidate_probe,
+        "productionHandlerBoundary.productionCandidateRuntimeProbe.runtimeScope",
+        PRODUCTION_HOST_IMPORT_RUNTIME_SCOPE,
+    )
+    require_contract_value(
+        candidate_probe,
+        "productionHandlerBoundary.productionCandidateRuntimeProbe.implementationStatus",
+        PRODUCTION_HOST_IMPORT_IMPLEMENTATION_STATUS,
+    )
+    require_contract_value(
+        candidate_probe,
+        "productionHandlerBoundary.productionCandidateRuntimeProbe.executionClaim",
+        PRODUCTION_CANDIDATE_RUNTIME_PROBE_EXECUTION_CLAIM,
+    )
+    require_contract_value(
+        candidate_probe,
+        "productionHandlerBoundary.productionCandidateRuntimeProbe.entryExport",
+        boundary.get("entryExport"),
+    )
+    require_contract_value(
+        candidate_probe,
+        "productionHandlerBoundary.productionCandidateRuntimeProbe.entryArgs",
+        [131072, 131136],
+    )
+    require_contract_value(
+        candidate_probe,
+        "productionHandlerBoundary.productionCandidateRuntimeProbe.expectedEntryResult",
+        0,
+    )
+    require_contract_value(
+        candidate_probe,
+        "productionHandlerBoundary.productionCandidateRuntimeProbe.sampleSource",
+        "validation.closureDescriptor.descriptorBinding.ulgInterpolationTable.samples[0]",
+    )
+    require_contract_value(
+        candidate_probe,
+        "productionHandlerBoundary.productionCandidateRuntimeProbe.linearMemoryBindingSource",
+        "validation.closureDescriptor.descriptorBinding.closureTensorRuntimeContract.linearMemoryBinding",
+    )
+    probe_host_options = get_nested_mapping(candidate_probe, ("hostImportOptions",))
+    require_contract_value(
+        probe_host_options,
+        "productionHandlerBoundary.productionCandidateRuntimeProbe.hostImportOptions.factory",
+        "createEshkolHostImportObject",
+    )
+    require_contract_value(
+        probe_host_options,
+        "productionHandlerBoundary.productionCandidateRuntimeProbe.hostImportOptions.productionCandidateRuntimeImports",
+        True,
+    )
+    require_contract_value(
+        probe_host_options,
+        "productionHandlerBoundary.productionCandidateRuntimeProbe.hostImportOptions.runtimeSmokeStubs",
+        False,
+    )
+    require_contract_value(
+        probe_host_options,
+        "productionHandlerBoundary.productionCandidateRuntimeProbe.hostImportOptions.f64TensorMemoryImports",
+        True,
+    )
+    require_contract_value(
+        candidate_probe,
+        "productionHandlerBoundary.productionCandidateRuntimeProbe.changedBytesInDeclaredTensorRange",
+        64,
+    )
+    require_contract_value(
+        candidate_probe,
+        "productionHandlerBoundary.productionCandidateRuntimeProbe.outputTensorsProducedByEntryExport",
+        True,
+    )
+    require_contract_value(
+        candidate_probe,
+        "productionHandlerBoundary.productionCandidateRuntimeProbe.productionHandlerReady",
+        boundary.get("handlerReady"),
+    )
+    require_contract_value(
+        candidate_probe,
+        "productionHandlerBoundary.productionCandidateRuntimeProbe.productionHandlerRuntimeExecution",
+        boundary.get("runtimeExecution"),
+    )
+    require_contract_value(
+        candidate_probe,
+        "productionHandlerBoundary.productionCandidateRuntimeProbe.scientificValidation",
+        False,
+    )
+    require_contract_value(
+        candidate_probe,
+        "productionHandlerBoundary.productionCandidateRuntimeProbe.fullPhysicsValidation",
+        False,
+    )
+    require_contract_value(
+        candidate_probe,
+        "productionHandlerBoundary.productionCandidateRuntimeProbe.fullFidelityMagnetarSimulation",
+        False,
+    )
+    probe_call_counts = get_nested_mapping(candidate_probe, ("hostImportCallCounts",))
+    require_contract_value(
+        probe_call_counts,
+        "productionHandlerBoundary.productionCandidateRuntimeProbe.hostImportCallCounts.ulg_read_f64",
+        12,
+    )
+    require_contract_value(
+        probe_call_counts,
+        "productionHandlerBoundary.productionCandidateRuntimeProbe.hostImportCallCounts.ulg_write_f64",
+        9,
+    )
+
     dispatch_preflight = get_nested_mapping(boundary, ("dispatchPreflight",))
     require_contract_value(
         dispatch_preflight,
@@ -1240,6 +1363,28 @@ def attach_production_dispatch_preflight_check_results(artifact: dict[str, objec
         and tensor_memory_binding.get("executionClaim") == "deterministic-tensor-runtime-smoke-only"
         and tensor_memory_binding.get("entryExportConsumesOffsets") is True
     )
+    candidate_probe = get_nested_mapping(boundary, ("productionCandidateRuntimeProbe",))
+    probe_host_options = get_nested_mapping(candidate_probe, ("hostImportOptions",))
+    probe_call_counts = get_nested_mapping(candidate_probe, ("hostImportCallCounts",))
+    candidate_probe_ready = (
+        candidate_probe.get("schema") == PRODUCTION_CANDIDATE_RUNTIME_PROBE_SCHEMA
+        and candidate_probe.get("status") == PRODUCTION_CANDIDATE_RUNTIME_PROBE_STATUS
+        and candidate_probe.get("runtimeScope") == PRODUCTION_HOST_IMPORT_RUNTIME_SCOPE
+        and candidate_probe.get("implementationStatus") == PRODUCTION_HOST_IMPORT_IMPLEMENTATION_STATUS
+        and candidate_probe.get("executionClaim") == PRODUCTION_CANDIDATE_RUNTIME_PROBE_EXECUTION_CLAIM
+        and candidate_probe.get("entryExport") == execution.get("entryExport")
+        and candidate_probe.get("entryArgs") == [131072, 131136]
+        and candidate_probe.get("expectedEntryResult") == 0
+        and candidate_probe.get("changedBytesInDeclaredTensorRange") == 64
+        and candidate_probe.get("outputTensorsProducedByEntryExport") is True
+        and probe_host_options.get("productionCandidateRuntimeImports") is True
+        and probe_host_options.get("runtimeSmokeStubs") is False
+        and probe_call_counts.get("ulg_read_f64") == 12
+        and probe_call_counts.get("ulg_write_f64") == 9
+        and candidate_probe.get("scientificValidation") is False
+        and candidate_probe.get("fullPhysicsValidation") is False
+        and candidate_probe.get("fullFidelityMagnetarSimulation") is False
+    )
 
     host_imports = get_nested_mapping(boundary, ("hostImports",))
     production_candidate = get_nested_mapping(host_imports, ("productionCandidate",))
@@ -1298,6 +1443,19 @@ def attach_production_dispatch_preflight_check_results(artifact: dict[str, objec
             observed={
                 "status": tensor_memory_binding.get("status"),
                 "entryExportConsumesOffsets": tensor_memory_binding.get("entryExportConsumesOffsets"),
+            },
+        ),
+        production_dispatch_check_result(
+            "production-candidate-runtime-probe-passed",
+            ready=candidate_probe_ready,
+            evidence_source="productionHandlerBoundary.productionCandidateRuntimeProbe",
+            blocker=None if candidate_probe_ready else "production-candidate-runtime-probe-missing-or-failed",
+            observed={
+                "status": candidate_probe.get("status"),
+                "runtimeScope": candidate_probe.get("runtimeScope"),
+                "executionClaim": candidate_probe.get("executionClaim"),
+                "changedBytesInDeclaredTensorRange": candidate_probe.get("changedBytesInDeclaredTensorRange"),
+                "hostImportCallCounts": probe_call_counts,
             },
         ),
         production_dispatch_check_result(

@@ -188,17 +188,23 @@ stubs from a `productionCandidate` requirements descriptor. That descriptor
 requires non-stub runtime imports, validated f64 tensor memory imports, a
 production magnetar handler implementation, and a full-physics validation pass
 before the boundary can become production-ready. The same boundary carries a
-`dispatchPreflight` requirements object for ULG/PeerCompute dispatch adapters:
-it requires module hash verification, the `main(i32, i32) -> i32` entry
+`productionCandidateRuntimeProbe` showing that the current WASM module can run
+against `production-candidate-host-imports` for the deterministic tensor smoke
+fixture without falling back to runtime-smoke stubs. The probe records the entry
+args, expected output tensors, changed bytes, host import call counts, and keeps
+production handler/runtime/scientific readiness false. The
+`dispatchPreflight` requirements object for ULG/PeerCompute dispatch adapters
+requires module hash verification, the `main(i32, i32) -> i32` entry
 signature, non-stub host imports, validated f64 tensor memory binding, rejection
-of runtime-smoke stubs for production, handler/runtime readiness flags, and
-full-physics validation evidence. Its `status` remains `blocked` and `ready`
+of runtime-smoke stubs for production, the production-candidate runtime probe,
+handler/runtime readiness flags, and full-physics validation evidence. Its
+`status` remains `blocked` and `ready`
 remains `false`. During bundle export, Eshkol computes
 `dispatchPreflight.checkResults` and `dispatchPreflight.checkSummary` from the
 emitted artifact. The current fixture passes module hashing, entry signature,
-f64 tensor memory binding, and smoke-stub rejection checks; it remains blocked on
-non-stub host imports, handler readiness, runtime execution, and full-physics
-validation evidence.
+non-stub host imports, f64 tensor memory binding, production-candidate runtime
+probe, and smoke-stub rejection checks; it remains blocked on handler readiness,
+production runtime execution, and full-physics validation evidence.
 
 For an already-built module, pass the `.wasm` file instead:
 
@@ -322,13 +328,16 @@ The generated artifact includes the ULG closure schema's required fields:
   "production-candidate-runtime-imports-present"`. Its `productionCandidate`
   object names the non-stub host-runtime imports, tensor-memory imports,
   production handler implementation, and full-physics validation evidence that
-  remain required. Its `dispatchPreflight` object names the concrete checks a
-  production dispatch adapter must satisfy before invoking the WASM handler,
-  while rejecting deterministic runtime-smoke stubs. The exporter attaches
-  computed preflight evidence so downstream ULG/PeerCompute adapters can
-  distinguish the five checks now satisfied by the production-candidate artifact
-  from the handler readiness, runtime execution, and full-physics blockers that
-  are still deliberate non-goals.
+  remain required. Its `productionCandidateRuntimeProbe` records that
+  `main(131072, 131136)` runs through production-candidate host imports, writes
+  the deterministic smoke tensors, and still does not claim production handler
+  execution or physics readiness. Its `dispatchPreflight` object names the
+  concrete checks a production dispatch adapter must satisfy before invoking the
+  WASM handler, while rejecting deterministic runtime-smoke stubs. The exporter
+  attaches computed preflight evidence so downstream ULG/PeerCompute adapters
+  can distinguish the six checks now satisfied by the production-candidate
+  artifact from the handler readiness, runtime execution, and full-physics
+  blockers that are still deliberate non-goals.
 - Optional `validation.closureDescriptor.descriptorBinding.tensorRuntimeContract`
   metadata. The magnetar fixture uses
   `schema = "eshkol.ulg.magnetar-closure-tensor-runtime-contract.v0"` to repeat

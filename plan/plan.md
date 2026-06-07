@@ -39,7 +39,11 @@ declared input offsets and writes declared output tensor bytes.
    AOT bundle export by filtering the metadata form into a temporary compile
    source while preserving original source hashes and source-contract
    provenance.
-11. Run focused Eshkol tests, `git diff --check`, then commit locally.
+11. Add explicit production-candidate runtime probe evidence showing the
+    magnetar WASM runs through production-candidate host imports for the
+    deterministic tensor smoke fixture, while keeping production handler
+    readiness and production runtime execution blocked.
+12. Run focused Eshkol tests, `git diff --check`, then commit locally.
 
 ## Remaining Non-Goals
 
