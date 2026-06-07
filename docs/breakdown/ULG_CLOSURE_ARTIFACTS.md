@@ -192,7 +192,12 @@ it requires module hash verification, the `main(i32, i32) -> i32` entry
 signature, non-stub host imports, validated f64 tensor memory binding, rejection
 of runtime-smoke stubs for production, handler/runtime readiness flags, and
 full-physics validation evidence. Its `status` remains `blocked` and `ready`
-remains `false`.
+remains `false`. During bundle export, Eshkol computes
+`dispatchPreflight.checkResults` and `dispatchPreflight.checkSummary` from the
+emitted artifact. The current fixture passes module hashing, entry signature,
+f64 tensor memory binding, and smoke-stub rejection checks; it remains blocked on
+non-stub host imports, handler readiness, runtime execution, and full-physics
+validation evidence.
 
 For an already-built module, pass the `.wasm` file instead:
 
@@ -317,7 +322,10 @@ The generated artifact includes the ULG closure schema's required fields:
   tensor-memory imports, production handler implementation, and full-physics
   validation evidence that remain required. Its `dispatchPreflight` object names
   the concrete checks a production dispatch adapter must satisfy before invoking
-  the WASM handler, while rejecting deterministic runtime-smoke stubs.
+  the WASM handler, while rejecting deterministic runtime-smoke stubs. The
+  exporter attaches computed preflight evidence so downstream ULG/PeerCompute
+  adapters can distinguish checks satisfied by the deterministic artifact from
+  the production blockers that are still deliberate non-goals.
 - Optional `validation.closureDescriptor.descriptorBinding.tensorRuntimeContract`
   metadata. The magnetar fixture uses
   `schema = "eshkol.ulg.magnetar-closure-tensor-runtime-contract.v0"` to repeat

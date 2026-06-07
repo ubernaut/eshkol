@@ -525,7 +525,9 @@
             "runtimeExecutionRequired",
             "fullPhysicsValidationRequired",
             "scientificValidationRequired",
-            "blockedBy"
+            "blockedBy",
+            "checkResults",
+            "checkSummary"
           ],
           "additionalProperties": true,
           "properties": {
@@ -572,6 +574,76 @@
                 "host-imports-are-deterministic-runtime-smoke-stubs-not-production",
                 "full-physics-validation-not-run"
               ]
+            },
+            "checkResults": {
+              "type": "array",
+              "minItems": 8,
+              "maxItems": 8,
+              "items": {
+                "type": "object",
+                "required": ["check", "status", "ready", "evidenceSource"],
+                "additionalProperties": true,
+                "properties": {
+                  "check": {
+                    "enum": [
+                      "artifact-module-sha256-matches-module-ref",
+                      "entry-export-main-signature-i32-i32-to-i32",
+                      "non-stub-host-imports-present",
+                      "f64-tensor-memory-binding-validated",
+                      "runtime-smoke-stubs-rejected-for-production",
+                      "handler-ready-flag-true",
+                      "runtime-execution-flag-true",
+                      "full-physics-validation-evidence-present"
+                    ]
+                  },
+                  "status": { "enum": ["pass", "blocked"] },
+                  "ready": { "type": "boolean" },
+                  "evidenceSource": { "type": "string", "minLength": 1 },
+                  "blocker": { "type": "string", "minLength": 1 }
+                }
+              }
+            },
+            "checkSummary": {
+              "type": "object",
+              "required": [
+                "schema",
+                "status",
+                "ready",
+                "computedBy",
+                "totalRequiredCheckCount",
+                "passedCount",
+                "blockedCount",
+                "passedChecks",
+                "blockedChecks"
+              ],
+              "additionalProperties": true,
+              "properties": {
+                "schema": {
+                  "const": "eshkol.ulg.production-handler-dispatch-preflight-check-summary.v0"
+                },
+                "status": { "const": "blocked" },
+                "ready": { "const": false },
+                "computedBy": { "const": "eshkol-ulg-closure-artifact-v0.3" },
+                "totalRequiredCheckCount": { "const": 8 },
+                "passedCount": { "const": 4 },
+                "blockedCount": { "const": 4 },
+                "passedChecks": {
+                  "const": [
+                    "artifact-module-sha256-matches-module-ref",
+                    "entry-export-main-signature-i32-i32-to-i32",
+                    "f64-tensor-memory-binding-validated",
+                    "runtime-smoke-stubs-rejected-for-production"
+                  ]
+                },
+                "blockedChecks": {
+                  "const": [
+                    "non-stub-host-imports-present",
+                    "handler-ready-flag-true",
+                    "runtime-execution-flag-true",
+                    "full-physics-validation-evidence-present"
+                  ]
+                }
+              }
             }
           }
         },

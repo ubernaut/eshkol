@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+import copy
 import hashlib
 import importlib.util
 import json
@@ -68,6 +69,18 @@ PRODUCTION_DISPATCH_PREFLIGHT_REQUIRED_CHECKS = [
     "non-stub-host-imports-present",
     "f64-tensor-memory-binding-validated",
     "runtime-smoke-stubs-rejected-for-production",
+    "handler-ready-flag-true",
+    "runtime-execution-flag-true",
+    "full-physics-validation-evidence-present",
+]
+PRODUCTION_DISPATCH_PREFLIGHT_PASSED_CHECKS = [
+    "artifact-module-sha256-matches-module-ref",
+    "entry-export-main-signature-i32-i32-to-i32",
+    "f64-tensor-memory-binding-validated",
+    "runtime-smoke-stubs-rejected-for-production",
+]
+PRODUCTION_DISPATCH_PREFLIGHT_BLOCKED_CHECKS = [
+    "non-stub-host-imports-present",
     "handler-ready-flag-true",
     "runtime-execution-flag-true",
     "full-physics-validation-evidence-present",
@@ -663,6 +676,40 @@ def validate_artifact(artifact: dict[str, object], source_path: Path) -> str | N
         return "magnetar production dispatch preflight does not require scientific validation"
     if dispatch_preflight.get("blockedBy") != PRODUCTION_HANDLER_REQUIRED_BLOCKERS:
         return "magnetar production dispatch preflight blockers are wrong"
+    check_results = dispatch_preflight.get("checkResults", [])
+    if len(check_results) != len(PRODUCTION_DISPATCH_PREFLIGHT_REQUIRED_CHECKS):
+        return "magnetar production dispatch preflight check result count is wrong"
+    check_result_by_name = {
+        entry.get("check"): entry for entry in check_results if isinstance(entry, dict)
+    }
+    if list(check_result_by_name) != PRODUCTION_DISPATCH_PREFLIGHT_REQUIRED_CHECKS:
+        return "magnetar production dispatch preflight check result order is wrong"
+    module_hash_result = check_result_by_name.get("artifact-module-sha256-matches-module-ref", {})
+    if module_hash_result.get("status") != "pass" or module_hash_result.get("ready") is not True:
+        return "magnetar production dispatch preflight module hash check did not pass"
+    observed_module_hash = module_hash_result.get("observed", {})
+    if observed_module_hash.get("moduleSha256") != observed_module_hash.get("provenanceWasmSha256"):
+        return "magnetar production dispatch preflight module hash evidence diverged"
+    non_stub_result = check_result_by_name.get("non-stub-host-imports-present", {})
+    if non_stub_result.get("status") != "blocked" or non_stub_result.get("ready") is not False:
+        return "magnetar production dispatch preflight non-stub import check did not block"
+    if non_stub_result.get("blocker") != "host-imports-are-deterministic-runtime-smoke-stubs-not-production":
+        return "magnetar production dispatch preflight non-stub import blocker is wrong"
+    check_summary = dispatch_preflight.get("checkSummary", {})
+    if check_summary.get("schema") != "eshkol.ulg.production-handler-dispatch-preflight-check-summary.v0":
+        return "magnetar production dispatch preflight check summary schema is wrong"
+    if check_summary.get("ready") is not False or check_summary.get("status") != "blocked":
+        return "magnetar production dispatch preflight check summary overstates readiness"
+    if check_summary.get("totalRequiredCheckCount") != len(PRODUCTION_DISPATCH_PREFLIGHT_REQUIRED_CHECKS):
+        return "magnetar production dispatch preflight check summary total is wrong"
+    if check_summary.get("passedCount") != len(PRODUCTION_DISPATCH_PREFLIGHT_PASSED_CHECKS):
+        return "magnetar production dispatch preflight passed count is wrong"
+    if check_summary.get("blockedCount") != len(PRODUCTION_DISPATCH_PREFLIGHT_BLOCKED_CHECKS):
+        return "magnetar production dispatch preflight blocked count is wrong"
+    if check_summary.get("passedChecks") != PRODUCTION_DISPATCH_PREFLIGHT_PASSED_CHECKS:
+        return "magnetar production dispatch preflight passed checks are wrong"
+    if check_summary.get("blockedChecks") != PRODUCTION_DISPATCH_PREFLIGHT_BLOCKED_CHECKS:
+        return "magnetar production dispatch preflight blocked checks are wrong"
     if production_boundary.get("allowedExecutionClaims") != ["deterministic-tensor-runtime-smoke-only"]:
         return "magnetar production handler boundary execution claim allowlist is wrong"
     production_blockers = set(production_boundary.get("blockers", []))
@@ -905,6 +952,20 @@ def main(argv: list[str]) -> int:
         artifact_error = validate_artifact(artifact, source)
         if artifact_error:
             return fail(artifact_error)
+
+        bad_check_summary_artifact = copy.deepcopy(artifact)
+        bad_check_summary_artifact["validation"]["closureDescriptor"]["descriptorBinding"][
+            "productionHandlerBoundary"
+        ]["dispatchPreflight"]["checkSummary"]["passedCount"] = 5
+        if schema_validation_error(contract_schema, bad_check_summary_artifact) is None:
+            return fail("magnetar production dispatch preflight check summary drift was not rejected")
+
+        bad_check_results_artifact = copy.deepcopy(artifact)
+        bad_check_results_artifact["validation"]["closureDescriptor"]["descriptorBinding"][
+            "productionHandlerBoundary"
+        ]["dispatchPreflight"]["checkResults"] = []
+        if validate_artifact(bad_check_results_artifact, source) is None:
+            return fail("magnetar production dispatch preflight missing check results were not rejected")
 
         manifest = read_json(manifest_path)
         if manifest.get("source", {}).get("type") != "eshkol-source":

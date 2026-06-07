@@ -51,6 +51,9 @@ SOURCE_CONTRACT_MARKER = "@define-ulg-closure"
 SOURCE_CONTRACT_FORM = "define-ulg-closure"
 PRODUCTION_HANDLER_BOUNDARY_SCHEMA = "eshkol.ulg.production-handler-boundary.v0"
 PRODUCTION_HANDLER_DISPATCH_PREFLIGHT_SCHEMA = "eshkol.ulg.production-handler-dispatch-preflight.v0"
+PRODUCTION_HANDLER_DISPATCH_PREFLIGHT_CHECK_SUMMARY_SCHEMA = (
+    "eshkol.ulg.production-handler-dispatch-preflight-check-summary.v0"
+)
 PRODUCTION_HANDLER_DISPATCH_SCHEMA = "peercompute.ulg.dispatch-service-handler-context.v0"
 PRODUCTION_HOST_IMPORT_CANDIDATE_SCHEMA = "eshkol.ulg.production-host-import-candidate.v0"
 PRODUCTION_HOST_IMPORT_REQUIRED_NON_STUB_IMPORTS = [
@@ -1098,6 +1101,228 @@ def validate_production_handler_boundary(artifact: dict[str, object]) -> None:
         "productionHandlerBoundary.dispatchPreflight.blockedBy",
         PRODUCTION_HANDLER_REQUIRED_BLOCKERS,
     )
+    check_results = dispatch_preflight.get("checkResults")
+    if not isinstance(check_results, list):
+        raise RuntimeError("productionHandlerBoundary.dispatchPreflight.checkResults must be an array")
+    observed_checks = [entry.get("check") for entry in check_results if isinstance(entry, dict)]
+    require_contract_value(
+        {"check": observed_checks},
+        "productionHandlerBoundary.dispatchPreflight.checkResults.check",
+        PRODUCTION_DISPATCH_PREFLIGHT_REQUIRED_CHECKS,
+    )
+    check_summary = get_nested_mapping(dispatch_preflight, ("checkSummary",))
+    require_contract_value(
+        check_summary,
+        "productionHandlerBoundary.dispatchPreflight.checkSummary.schema",
+        PRODUCTION_HANDLER_DISPATCH_PREFLIGHT_CHECK_SUMMARY_SCHEMA,
+    )
+    require_contract_value(
+        check_summary,
+        "productionHandlerBoundary.dispatchPreflight.checkSummary.status",
+        "blocked",
+    )
+    require_contract_value(
+        check_summary,
+        "productionHandlerBoundary.dispatchPreflight.checkSummary.totalRequiredCheckCount",
+        len(PRODUCTION_DISPATCH_PREFLIGHT_REQUIRED_CHECKS),
+    )
+    passed_checks = check_summary.get("passedChecks")
+    blocked_checks = check_summary.get("blockedChecks")
+    if not isinstance(passed_checks, list) or not isinstance(blocked_checks, list):
+        raise RuntimeError("productionHandlerBoundary.dispatchPreflight.checkSummary checks must be arrays")
+    if len(passed_checks) + len(blocked_checks) != len(PRODUCTION_DISPATCH_PREFLIGHT_REQUIRED_CHECKS):
+        raise RuntimeError("productionHandlerBoundary.dispatchPreflight.checkSummary count mismatch")
+    require_contract_value(
+        check_summary,
+        "productionHandlerBoundary.dispatchPreflight.checkSummary.passedCount",
+        len(passed_checks),
+    )
+    require_contract_value(
+        check_summary,
+        "productionHandlerBoundary.dispatchPreflight.checkSummary.blockedCount",
+        len(blocked_checks),
+    )
+    passed_results = [entry.get("check") for entry in check_results if entry.get("ready") is True]
+    blocked_results = [entry.get("check") for entry in check_results if entry.get("ready") is not True]
+    require_contract_value(
+        check_summary,
+        "productionHandlerBoundary.dispatchPreflight.checkSummary.passedChecks",
+        passed_results,
+    )
+    require_contract_value(
+        check_summary,
+        "productionHandlerBoundary.dispatchPreflight.checkSummary.blockedChecks",
+        blocked_results,
+    )
+    require_contract_value(
+        check_summary,
+        "productionHandlerBoundary.dispatchPreflight.checkSummary.ready",
+        False,
+    )
+
+
+def production_dispatch_check_result(
+    check: str,
+    *,
+    ready: bool,
+    evidence_source: str,
+    blocker: str | None = None,
+    observed: object | None = None,
+) -> dict[str, object]:
+    result: dict[str, object] = {
+        "check": check,
+        "status": "pass" if ready else "blocked",
+        "ready": ready,
+        "evidenceSource": evidence_source,
+    }
+    if blocker is not None:
+        result["blocker"] = blocker
+    if observed is not None:
+        result["observed"] = observed
+    return result
+
+
+def attach_production_dispatch_preflight_check_results(artifact: dict[str, object]) -> None:
+    descriptor_binding = get_nested_mapping(
+        artifact,
+        ("validation", "closureDescriptor", "descriptorBinding"),
+    )
+    boundary = get_nested_mapping(descriptor_binding, ("productionHandlerBoundary",))
+    dispatch_preflight = get_nested_mapping(boundary, ("dispatchPreflight",))
+    if dispatch_preflight.get("schema") != PRODUCTION_HANDLER_DISPATCH_PREFLIGHT_SCHEMA:
+        return
+
+    execution = get_nested_mapping(artifact, ("execution",))
+    module = get_nested_mapping(execution, ("module",))
+    provenance = get_nested_mapping(artifact, ("provenance",))
+    module_sha = module.get("sha256")
+    provenance_wasm_sha = provenance.get("wasmSha256")
+    module_hash_ready = (
+        isinstance(module_sha, str)
+        and module_sha.startswith("sha256:")
+        and module_sha == provenance_wasm_sha
+    )
+
+    entry_signature = execution.get("entrySignature")
+    signature_ready = (
+        execution.get("entryExport") == "main"
+        and isinstance(entry_signature, dict)
+        and entry_signature.get("parameters") == ["i32", "i32"]
+        and entry_signature.get("results") == ["i32"]
+    )
+
+    tensor_memory_binding = get_nested_mapping(boundary, ("tensorMemoryBinding",))
+    tensor_binding_ready = (
+        tensor_memory_binding.get("status") == "entry-export-runtime-smoke-passed"
+        and tensor_memory_binding.get("executionClaim") == "deterministic-tensor-runtime-smoke-only"
+        and tensor_memory_binding.get("entryExportConsumesOffsets") is True
+    )
+
+    host_imports = get_nested_mapping(boundary, ("hostImports",))
+    production_candidate = get_nested_mapping(host_imports, ("productionCandidate",))
+    runtime_scope = host_imports.get("runtimeScope")
+    rejected_scopes = dispatch_preflight.get("rejectedRuntimeScopes")
+    runtime_stubs_rejected = (
+        dispatch_preflight.get("runtimeSmokeStubsAllowed") is False
+        and isinstance(rejected_scopes, list)
+        and "deterministic-runtime-smoke-stubs" in rejected_scopes
+        and production_candidate.get("runtimeSmokeStubsAllowed") is False
+    )
+    non_stub_imports_ready = (
+        runtime_scope not in PRODUCTION_DISPATCH_PREFLIGHT_REJECTED_RUNTIME_SCOPES
+        and host_imports.get("implementationStatus") not in (None, "smoke-stubs-not-production")
+        and boundary.get("runtimeAbi") == production_candidate.get("productionRuntimeAbi")
+    )
+    handler_ready = boundary.get("handlerReady") is True
+    runtime_execution_ready = boundary.get("runtimeExecution") is True
+    full_physics_ready = (
+        boundary.get("fullPhysicsValidation") is True
+        and boundary.get("scientificValidation") is True
+    )
+
+    check_results = [
+        production_dispatch_check_result(
+            "artifact-module-sha256-matches-module-ref",
+            ready=module_hash_ready,
+            evidence_source="artifact.execution.module.sha256",
+            blocker=None if module_hash_ready else "artifact-module-sha256-mismatch",
+            observed={"moduleSha256": module_sha, "provenanceWasmSha256": provenance_wasm_sha},
+        ),
+        production_dispatch_check_result(
+            "entry-export-main-signature-i32-i32-to-i32",
+            ready=signature_ready,
+            evidence_source="artifact.execution.entrySignature",
+            blocker=None if signature_ready else "entry-export-main-signature-mismatch",
+            observed={"entryExport": execution.get("entryExport"), "entrySignature": entry_signature},
+        ),
+        production_dispatch_check_result(
+            "non-stub-host-imports-present",
+            ready=non_stub_imports_ready,
+            evidence_source="productionHandlerBoundary.hostImports",
+            blocker=None if non_stub_imports_ready else "host-imports-are-deterministic-runtime-smoke-stubs-not-production",
+            observed={
+                "runtimeScope": runtime_scope,
+                "implementationStatus": host_imports.get("implementationStatus"),
+                "runtimeAbi": boundary.get("runtimeAbi"),
+                "productionRuntimeAbi": production_candidate.get("productionRuntimeAbi"),
+            },
+        ),
+        production_dispatch_check_result(
+            "f64-tensor-memory-binding-validated",
+            ready=tensor_binding_ready,
+            evidence_source="productionHandlerBoundary.tensorMemoryBinding",
+            blocker=None if tensor_binding_ready else "f64-tensor-memory-binding-not-validated",
+            observed={
+                "status": tensor_memory_binding.get("status"),
+                "entryExportConsumesOffsets": tensor_memory_binding.get("entryExportConsumesOffsets"),
+            },
+        ),
+        production_dispatch_check_result(
+            "runtime-smoke-stubs-rejected-for-production",
+            ready=runtime_stubs_rejected,
+            evidence_source="productionHandlerBoundary.dispatchPreflight",
+            blocker=None if runtime_stubs_rejected else "runtime-smoke-stubs-not-rejected-for-production",
+            observed={"runtimeSmokeStubsAllowed": dispatch_preflight.get("runtimeSmokeStubsAllowed")},
+        ),
+        production_dispatch_check_result(
+            "handler-ready-flag-true",
+            ready=handler_ready,
+            evidence_source="productionHandlerBoundary.handlerReady",
+            blocker=None if handler_ready else "production-magnetar-handler-not-implemented",
+            observed=boundary.get("handlerReady"),
+        ),
+        production_dispatch_check_result(
+            "runtime-execution-flag-true",
+            ready=runtime_execution_ready,
+            evidence_source="productionHandlerBoundary.runtimeExecution",
+            blocker=None if runtime_execution_ready else "production-handler-runtime-execution-not-ready",
+            observed=boundary.get("runtimeExecution"),
+        ),
+        production_dispatch_check_result(
+            "full-physics-validation-evidence-present",
+            ready=full_physics_ready,
+            evidence_source="productionHandlerBoundary.fullPhysicsValidation",
+            blocker=None if full_physics_ready else "full-physics-validation-not-run",
+            observed={
+                "scientificValidation": boundary.get("scientificValidation"),
+                "fullPhysicsValidation": boundary.get("fullPhysicsValidation"),
+            },
+        ),
+    ]
+    passed_checks = [entry["check"] for entry in check_results if entry["ready"] is True]
+    blocked_checks = [entry["check"] for entry in check_results if entry["ready"] is not True]
+    dispatch_preflight["checkResults"] = check_results
+    dispatch_preflight["checkSummary"] = {
+        "schema": PRODUCTION_HANDLER_DISPATCH_PREFLIGHT_CHECK_SUMMARY_SCHEMA,
+        "status": "blocked",
+        "ready": False,
+        "computedBy": TOOL_VERSION,
+        "totalRequiredCheckCount": len(PRODUCTION_DISPATCH_PREFLIGHT_REQUIRED_CHECKS),
+        "passedCount": len(passed_checks),
+        "blockedCount": len(blocked_checks),
+        "passedChecks": passed_checks,
+        "blockedChecks": blocked_checks,
+    }
 
 
 def validate_source_contracts(source_contracts: list[dict[str, object]], artifact: dict[str, object]) -> None:
@@ -1425,6 +1650,7 @@ def build_artifact(
         derivatives=derivatives,
     )
     validate_source_contracts(source_contracts, artifact)
+    attach_production_dispatch_preflight_check_results(artifact)
     validate_production_handler_boundary(artifact)
     validate_closure_tensor_runtime_contract(artifact)
     return artifact
