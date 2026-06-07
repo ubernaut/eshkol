@@ -27,7 +27,10 @@ declared input offsets and writes declared output tensor bytes.
    overridden by the internal `scheme_main` export.
 6. Name the production host-import candidate requirements separately from the
    deterministic runtime-smoke stubs.
-7. Run focused Eshkol tests, `git diff --check`, then commit locally.
+7. Add a production dispatch preflight requirements contract so ULG/PeerCompute
+   adapters can reject runtime-smoke stubs and incomplete readiness before
+   invoking the WASM handler.
+8. Run focused Eshkol tests, `git diff --check`, then commit locally.
 
 ## Remaining Non-Goals
 

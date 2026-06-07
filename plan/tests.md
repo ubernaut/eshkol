@@ -15,7 +15,8 @@
 - `ulg_magnetar_closure_fixture_test` exports the artifact bundle, validates
   schema/metadata, verifies `execution.entryExport == "main"` under
   `--require-export main`, rejects scientific/full-physics overclaims, and
-  rejects production host-import candidate drift that would permit smoke stubs.
+  rejects production host-import candidate and dispatch preflight drift that
+  would permit smoke stubs.
 - `git diff --check` catches whitespace and patch-format issues before commit.
 
 ## Current Known Gaps

@@ -447,6 +447,42 @@
             "executionClaim": "deterministic-tensor-runtime-smoke-only",
             "entryExportConsumesOffsets": true
           },
+          "dispatchPreflight": {
+            "schema": "eshkol.ulg.production-handler-dispatch-preflight.v0",
+            "status": "blocked",
+            "ready": false,
+            "dispatchSchema": "peercompute.ulg.dispatch-service-handler-context.v0",
+            "entryExport": "main",
+            "currentRuntimeAbi": "wasm32-unknown-unknown:eshkol-host-imports-smoke-v0",
+            "requiredRuntimeAbi": "wasm32-unknown-unknown:eshkol-host-imports-production-candidate-v0",
+            "moduleContentAddressing": "required",
+            "moduleSha256Field": "artifact.execution.module.sha256",
+            "tensorMemoryBindingSource": "validation.closureDescriptor.descriptorBinding.closureTensorRuntimeContract.linearMemoryBinding",
+            "hostImportsCandidateSource": "productionHandlerBoundary.hostImports.productionCandidate",
+            "requiredChecks": [
+              "artifact-module-sha256-matches-module-ref",
+              "entry-export-main-signature-i32-i32-to-i32",
+              "non-stub-host-imports-present",
+              "f64-tensor-memory-binding-validated",
+              "runtime-smoke-stubs-rejected-for-production",
+              "handler-ready-flag-true",
+              "runtime-execution-flag-true",
+              "full-physics-validation-evidence-present"
+            ],
+            "rejectedRuntimeScopes": [
+              "deterministic-runtime-smoke-stubs"
+            ],
+            "runtimeSmokeStubsAllowed": false,
+            "handlerReadyRequired": true,
+            "runtimeExecutionRequired": true,
+            "fullPhysicsValidationRequired": true,
+            "scientificValidationRequired": true,
+            "blockedBy": [
+              "production-magnetar-handler-not-implemented",
+              "host-imports-are-deterministic-runtime-smoke-stubs-not-production",
+              "full-physics-validation-not-run"
+            ]
+          },
           "allowedExecutionClaims": [
             "deterministic-tensor-runtime-smoke-only"
           ],

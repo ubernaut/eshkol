@@ -186,7 +186,13 @@ production remains `declared-not-computed`. The production handler's
 stubs from a `productionCandidate` requirements descriptor. That descriptor
 requires non-stub runtime imports, validated f64 tensor memory imports, a
 production magnetar handler implementation, and a full-physics validation pass
-before the boundary can become production-ready.
+before the boundary can become production-ready. The same boundary carries a
+`dispatchPreflight` requirements object for ULG/PeerCompute dispatch adapters:
+it requires module hash verification, the `main(i32, i32) -> i32` entry
+signature, non-stub host imports, validated f64 tensor memory binding, rejection
+of runtime-smoke stubs for production, handler/runtime readiness flags, and
+full-physics validation evidence. Its `status` remains `blocked` and `ready`
+remains `false`.
 
 For an already-built module, pass the `.wasm` file instead:
 
@@ -309,7 +315,9 @@ The generated artifact includes the ULG closure schema's required fields:
   `implementationStatus = "smoke-stubs-not-production"` while its
   `productionCandidate` object names the non-stub host-runtime imports,
   tensor-memory imports, production handler implementation, and full-physics
-  validation evidence that remain required.
+  validation evidence that remain required. Its `dispatchPreflight` object names
+  the concrete checks a production dispatch adapter must satisfy before invoking
+  the WASM handler, while rejecting deterministic runtime-smoke stubs.
 - Optional `validation.closureDescriptor.descriptorBinding.tensorRuntimeContract`
   metadata. The magnetar fixture uses
   `schema = "eshkol.ulg.magnetar-closure-tensor-runtime-contract.v0"` to repeat

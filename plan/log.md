@@ -126,3 +126,64 @@ Open blockers:
 - The remaining production blockers are `production-magnetar-handler-not-implemented`,
   `host-imports-are-deterministic-runtime-smoke-stubs-not-production`, and
   `full-physics-validation-not-run`.
+
+## 2026-06-06 16:32:05 AKDT
+
+Prompt: work only in `/home/cos/projects/eshkol` as a sidecar for the
+MoonLab/ULG/PeerCompute/Eshkol effort; read governing AGENTS/plan/log files,
+identify the next bounded implementation step that advances the runtime/spec
+plan, implement only if clear and low-risk, do not push, and commit locally if
+changes are made.
+
+Actions:
+
+- Checked current Eshkol memory context, then read `/home/cos/projects/AGENTS.md`,
+  `plan/plan.md`, `plan/log.md`, and `plan/tests.md`; no repo-local
+  `AGENTS.md`/`agents.md` was present.
+- Identified the next bounded step as a production dispatch preflight
+  requirements contract. This materially advances the ULG/PeerCompute runtime
+  handoff without implementing or claiming a production magnetar handler.
+- Added `productionHandlerBoundary.dispatchPreflight` metadata to the magnetar
+  closure fixture. The preflight stays `status = "blocked"` and `ready = false`,
+  requires module hash/signature checks, non-stub host imports, f64 tensor memory
+  binding, handler/runtime readiness, and full-physics validation evidence, and
+  explicitly rejects deterministic runtime-smoke stubs for production dispatch.
+- Updated the magnetar contract schema and artifact emitter validation so bundle
+  export rejects dispatch preflight drift.
+- Extended the focused magnetar fixture test to validate the preflight block and
+  to reject a mutated artifact that permits smoke stubs in
+  `dispatchPreflight.runtimeSmokeStubsAllowed`.
+- Updated `docs/breakdown/ULG_CLOSURE_ARTIFACTS.md`, `plan/plan.md`, and
+  `plan/tests.md`.
+
+Files touched:
+
+- `docs/breakdown/ULG_CLOSURE_ARTIFACTS.md`
+- `examples/magnetar_closure.ulg-metadata.json`
+- `plan/plan.md`
+- `plan/log.md`
+- `plan/tests.md`
+- `schemas/ulg/magnetar_closure_contract.schema.json`
+- `scripts/emit_ulg_closure_artifact.py`
+- `tests/toolchain/ulg_magnetar_closure_fixture_test.py`
+
+Validation:
+
+- `python3 -m json.tool examples/magnetar_closure.ulg-metadata.json`: passed.
+- `python3 -m json.tool schemas/ulg/magnetar_closure_contract.schema.json`:
+  passed.
+- `python3 -m py_compile scripts/emit_ulg_closure_artifact.py tests/toolchain/ulg_magnetar_closure_fixture_test.py`:
+  passed.
+- `cmake --build build --target eshkol-run -j2`: passed.
+- `ctest --test-dir build -R '^(eshkol_host_imports_smoke_test|ulg_magnetar_closure_fixture_test)$' --output-on-failure`:
+  passed, 2/2 tests.
+- `git diff --check`: passed.
+
+Open blockers:
+
+- `productionHandlerBoundary.handlerReady` remains `false`.
+- `productionHandlerBoundary.runtimeExecution` remains `false`.
+- `productionHandlerBoundary.scientificValidation` remains `false`.
+- `productionHandlerBoundary.fullPhysicsValidation` remains `false`.
+- No production magnetar handler, production host-import implementation,
+  derivative computation, or scientific/full-physics validation was added.

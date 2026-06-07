@@ -50,6 +50,7 @@ SUPPORTED_METADATA_FIELDS = {
 SOURCE_CONTRACT_MARKER = "@define-ulg-closure"
 SOURCE_CONTRACT_FORM = "define-ulg-closure"
 PRODUCTION_HANDLER_BOUNDARY_SCHEMA = "eshkol.ulg.production-handler-boundary.v0"
+PRODUCTION_HANDLER_DISPATCH_PREFLIGHT_SCHEMA = "eshkol.ulg.production-handler-dispatch-preflight.v0"
 PRODUCTION_HANDLER_DISPATCH_SCHEMA = "peercompute.ulg.dispatch-service-handler-context.v0"
 PRODUCTION_HOST_IMPORT_CANDIDATE_SCHEMA = "eshkol.ulg.production-host-import-candidate.v0"
 PRODUCTION_HOST_IMPORT_REQUIRED_NON_STUB_IMPORTS = [
@@ -87,6 +88,19 @@ PRODUCTION_HANDLER_REQUIRED_BLOCKERS = [
     "production-magnetar-handler-not-implemented",
     "host-imports-are-deterministic-runtime-smoke-stubs-not-production",
     "full-physics-validation-not-run",
+]
+PRODUCTION_DISPATCH_PREFLIGHT_REQUIRED_CHECKS = [
+    "artifact-module-sha256-matches-module-ref",
+    "entry-export-main-signature-i32-i32-to-i32",
+    "non-stub-host-imports-present",
+    "f64-tensor-memory-binding-validated",
+    "runtime-smoke-stubs-rejected-for-production",
+    "handler-ready-flag-true",
+    "runtime-execution-flag-true",
+    "full-physics-validation-evidence-present",
+]
+PRODUCTION_DISPATCH_PREFLIGHT_REJECTED_RUNTIME_SCOPES = [
+    "deterministic-runtime-smoke-stubs",
 ]
 SOURCE_CONTRACT_REQUIRED_FIELDS = {
     "schema",
@@ -995,6 +1009,95 @@ def validate_production_handler_boundary(artifact: dict[str, object]) -> None:
             "entryExportConsumesOffsets",
             True,
         )
+
+    dispatch_preflight = get_nested_mapping(boundary, ("dispatchPreflight",))
+    require_contract_value(
+        dispatch_preflight,
+        "productionHandlerBoundary.dispatchPreflight.schema",
+        PRODUCTION_HANDLER_DISPATCH_PREFLIGHT_SCHEMA,
+    )
+    require_contract_value(dispatch_preflight, "productionHandlerBoundary.dispatchPreflight.status", "blocked")
+    require_contract_value(dispatch_preflight, "productionHandlerBoundary.dispatchPreflight.ready", False)
+    require_contract_value(
+        dispatch_preflight,
+        "productionHandlerBoundary.dispatchPreflight.dispatchSchema",
+        boundary.get("dispatchSchema"),
+    )
+    require_contract_value(
+        dispatch_preflight,
+        "productionHandlerBoundary.dispatchPreflight.entryExport",
+        boundary.get("entryExport"),
+    )
+    require_contract_value(
+        dispatch_preflight,
+        "productionHandlerBoundary.dispatchPreflight.currentRuntimeAbi",
+        boundary.get("runtimeAbi"),
+    )
+    require_contract_value(
+        dispatch_preflight,
+        "productionHandlerBoundary.dispatchPreflight.requiredRuntimeAbi",
+        "wasm32-unknown-unknown:eshkol-host-imports-production-candidate-v0",
+    )
+    require_contract_value(
+        dispatch_preflight,
+        "productionHandlerBoundary.dispatchPreflight.moduleContentAddressing",
+        "required",
+    )
+    require_contract_value(
+        dispatch_preflight,
+        "productionHandlerBoundary.dispatchPreflight.moduleSha256Field",
+        "artifact.execution.module.sha256",
+    )
+    require_contract_value(
+        dispatch_preflight,
+        "productionHandlerBoundary.dispatchPreflight.tensorMemoryBindingSource",
+        "validation.closureDescriptor.descriptorBinding.closureTensorRuntimeContract.linearMemoryBinding",
+    )
+    require_contract_value(
+        dispatch_preflight,
+        "productionHandlerBoundary.dispatchPreflight.hostImportsCandidateSource",
+        "productionHandlerBoundary.hostImports.productionCandidate",
+    )
+    require_contract_value(
+        dispatch_preflight,
+        "productionHandlerBoundary.dispatchPreflight.requiredChecks",
+        PRODUCTION_DISPATCH_PREFLIGHT_REQUIRED_CHECKS,
+    )
+    require_contract_value(
+        dispatch_preflight,
+        "productionHandlerBoundary.dispatchPreflight.rejectedRuntimeScopes",
+        PRODUCTION_DISPATCH_PREFLIGHT_REJECTED_RUNTIME_SCOPES,
+    )
+    require_contract_value(
+        dispatch_preflight,
+        "productionHandlerBoundary.dispatchPreflight.runtimeSmokeStubsAllowed",
+        False,
+    )
+    require_contract_value(
+        dispatch_preflight,
+        "productionHandlerBoundary.dispatchPreflight.handlerReadyRequired",
+        True,
+    )
+    require_contract_value(
+        dispatch_preflight,
+        "productionHandlerBoundary.dispatchPreflight.runtimeExecutionRequired",
+        True,
+    )
+    require_contract_value(
+        dispatch_preflight,
+        "productionHandlerBoundary.dispatchPreflight.fullPhysicsValidationRequired",
+        True,
+    )
+    require_contract_value(
+        dispatch_preflight,
+        "productionHandlerBoundary.dispatchPreflight.scientificValidationRequired",
+        True,
+    )
+    require_contract_value(
+        dispatch_preflight,
+        "productionHandlerBoundary.dispatchPreflight.blockedBy",
+        PRODUCTION_HANDLER_REQUIRED_BLOCKERS,
+    )
 
 
 def validate_source_contracts(source_contracts: list[dict[str, object]], artifact: dict[str, object]) -> None:
