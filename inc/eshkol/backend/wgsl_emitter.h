@@ -67,10 +67,17 @@ typedef struct EshkolSymNode {
     struct EshkolSymNode* right;
 } EshkolSymNode;
 
-typedef struct EshkolSymArena {
-    EshkolSymNode* nodes;
+#define ESHKOL_SYM_SLAB_CAP 256
+
+typedef struct EshkolSymSlab {
+    EshkolSymNode nodes[ESHKOL_SYM_SLAB_CAP];
     size_t len;
-    size_t cap;
+    struct EshkolSymSlab* next;
+} EshkolSymSlab;
+
+typedef struct EshkolSymArena {
+    EshkolSymSlab* head;
+    size_t total_nodes;
 } EshkolSymArena;
 
 typedef struct EshkolWgslBuf {

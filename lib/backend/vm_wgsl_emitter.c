@@ -26,29 +26,33 @@
 
 void eshkol_sym_arena_init(EshkolSymArena* arena) {
     if (!arena) return;
-    arena->nodes = NULL;
-    arena->len = 0;
-    arena->cap = 0;
+    arena->head = NULL;
+    arena->total_nodes = 0;
 }
 
 void eshkol_sym_arena_free(EshkolSymArena* arena) {
     if (!arena) return;
-    free(arena->nodes);
-    arena->nodes = NULL;
-    arena->len = 0;
-    arena->cap = 0;
+    EshkolSymSlab* slab = arena->head;
+    while (slab) {
+        EshkolSymSlab* next = slab->next;
+        free(slab);
+        slab = next;
+    }
+    arena->head = NULL;
+    arena->total_nodes = 0;
 }
 
 static EshkolSymNode* sym_alloc_node(EshkolSymArena* arena) {
     if (!arena) return NULL;
-    if (arena->len >= arena->cap) {
-        size_t next_cap = arena->cap ? arena->cap * 2 : 256;
-        EshkolSymNode* next = (EshkolSymNode*)realloc(arena->nodes, next_cap * sizeof(EshkolSymNode));
-        if (!next) return NULL;
-        arena->nodes = next;
-        arena->cap = next_cap;
+    if (!arena->head || arena->head->len >= ESHKOL_SYM_SLAB_CAP) {
+        EshkolSymSlab* slab = (EshkolSymSlab*)malloc(sizeof(EshkolSymSlab));
+        if (!slab) return NULL;
+        slab->len = 0;
+        slab->next = arena->head;
+        arena->head = slab;
     }
-    EshkolSymNode* n = &arena->nodes[arena->len++];
+    EshkolSymNode* n = &arena->head->nodes[arena->head->len++];
+    arena->total_nodes++;
     memset(n, 0, sizeof(*n));
     return n;
 }

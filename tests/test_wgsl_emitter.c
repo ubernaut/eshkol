@@ -128,7 +128,21 @@ int main(int argc, char** argv) {
     assert(eshkol_wgsl_emit_expr(nan_node, "law_params", &nan_out) == EWGSL_ERR_NON_FINITE_CONST);
     eshkol_wgsl_buf_free(&nan_out);
 
+    /* 6. Multi-slab arena stress (> 600 nodes crossing 256-node slab boundaries):
+     *    proves zero pointer invalidation across slab allocations. */
+    EshkolSymNode* sum = eshkol_sym_var(&arena, "j_val");
+    for (int k = 0; k < 320; ++k) {
+        sum = eshkol_sym_binop(&arena, ESYM_ADD, sum, eshkol_sym_const(&arena, 1.0));
+    }
+    assert(arena.total_nodes > 640);
+    assert(fabs(eval_sym(sum, 2.5, B, gamma) - 322.5) < 1e-12);
+    EshkolSymNode* dsum = eshkol_sym_diff(&arena, sum, "j_val", &st);
+    assert(st == EWGSL_OK && dsum != NULL);
+    assert(fabs(eval_sym(dsum, 2.5, B, gamma) - 1.0) < 1e-12);
+    /* Original Tait EOS node allocated in slab 0 remains valid and uncorrupted */
+    assert(fabs(eval_sym(p, 0.9, B, gamma) - B * (pow(1.0 / 0.9, gamma) - 1.0)) < 1e-3);
+
     eshkol_sym_arena_free(&arena);
-    printf("PASS: test_wgsl_emitter (Tait EOS symbolic AD + WGSL + ULG Law-IR JSON + fail-closed GPU guards)\n");
+    printf("PASS: test_wgsl_emitter (Tait EOS symbolic AD + WGSL + ULG Law-IR JSON + fail-closed GPU guards + multi-slab arena)\n");
     return 0;
 }
